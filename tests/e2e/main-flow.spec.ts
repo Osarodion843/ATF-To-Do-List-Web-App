@@ -55,6 +55,8 @@ test("sign up, make a list, tick an item, log out and back in", async ({
   // Log out: protected pages now redirect to login.
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/login$/);
+  await page.goBack();
+  await expect(page.getByRole("link", { name: /Groceries/ })).toHaveCount(0);
   await page.goto("/lists");
   await expect(page).toHaveURL(/\/login$/);
 
