@@ -1,79 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useRef, useState } from "react";
 import { deleteList, renameList } from "@/lib/actions/lists";
-import type { ActionState, ListSummary } from "@/lib/types";
+import type { ListSummary } from "@/lib/types";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { FieldError } from "./FieldError";
+import { InlineTextForm } from "./InlineTextForm";
 import { OpenCount } from "./OpenCount";
-import { SubmitButton } from "./SubmitButton";
+import { useInlineEdit } from "./useInlineEdit";
 
 export function ListCard({ list }: { list: ListSummary }) {
-  const [editing, setEditing] = useState(false);
-  const renameButtonRef = useRef<HTMLButtonElement>(null);
-  const returnFocus = useRef(false);
-
-  function stopEditing() {
-    returnFocus.current = true;
-    setEditing(false);
-  }
-
-  // After saving or cancelling, put keyboard focus back on "Rename".
-  useEffect(() => {
-    if (!editing && returnFocus.current) {
-      returnFocus.current = false;
-      renameButtonRef.current?.focus();
-    }
-  }, [editing]);
-
-  const [state, formAction] = useActionState<ActionState, FormData>(
-    async (prev, formData) => {
-      const result = await renameList(prev, formData);
-      if (result.ok) stopEditing();
-      return result;
-    },
-    {},
-  );
-  const errorId = `rename-error-${list.id}`;
+  const { editing, triggerRef, start, stop } = useInlineEdit();
 
   if (editing) {
     return (
       <li className="rounded-xl border border-line bg-surface p-3">
-        <form action={formAction} noValidate className="space-y-1.5">
-          <input type="hidden" name="id" value={list.id} />
-          <label htmlFor={`rename-${list.id}`} className="sr-only">
-            List name
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <input
-              id={`rename-${list.id}`}
-              name="name"
-              maxLength={100}
-              autoFocus
-              autoComplete="off"
-              defaultValue={state.value ?? list.name}
-              key={state.value}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") stopEditing();
-              }}
-              aria-invalid={state.error ? true : undefined}
-              aria-describedby={state.error ? errorId : undefined}
-              className="input min-w-0 flex-1 basis-48"
-            />
-            <div className="flex gap-2">
-              <SubmitButton pendingLabel="Saving…">Save</SubmitButton>
-              <button
-                type="button"
-                onClick={stopEditing}
-                className="btn btn-secondary"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-          <FieldError id={errorId} message={state.error} />
-        </form>
+        <InlineTextForm
+          id={list.id}
+          label="List name"
+          fieldName="name"
+          initialValue={list.name}
+          maxLength={100}
+          fields={{ id: list.id }}
+          action={renameList}
+          onDone={stop}
+        />
       </li>
     );
   }
@@ -88,9 +38,9 @@ export function ListCard({ list }: { list: ListSummary }) {
         <OpenCount open={list.open_count} className="text-sm text-muted" />
       </Link>
       <button
-        ref={renameButtonRef}
+        ref={triggerRef}
         type="button"
-        onClick={() => setEditing(true)}
+        onClick={start}
         aria-label={`Rename ${list.name}`}
         className="btn btn-ghost"
       >

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ListCard } from "@/components/ListCard";
-import { NewListForm } from "@/components/NewListForm";
+import { AddForm } from "@/components/AddForm";
+import { createList } from "@/lib/actions/lists";
 import { getListSummaries } from "@/lib/lists";
 
 export const metadata: Metadata = { title: "Your lists" };
@@ -13,7 +14,16 @@ export default async function ListsPage() {
       <h1 className="text-2xl font-semibold">Your lists</h1>
 
       <section className="rounded-xl border border-line bg-surface p-4">
-        <NewListForm autoFocus={lists.length === 0} />
+        <AddForm
+          id="new-list-name"
+          label="New list"
+          placeholder="e.g. Groceries"
+          fieldName="name"
+          maxLength={100}
+          submitLabel="Add list"
+          action={createList}
+          autoFocus={lists.length === 0}
+        />
       </section>
 
       {lists.length === 0 ? (

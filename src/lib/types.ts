@@ -7,6 +7,15 @@ export type ListSummary = {
   total_count: number;
 };
 
+/** A to-do item. */
+export type Item = {
+  id: string;
+  list_id: string;
+  text: string;
+  done: boolean;
+  created_at: string;
+};
+
 /** Result of a form-driven server action. */
 export type ActionState = {
   ok?: boolean;
