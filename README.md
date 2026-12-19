@@ -26,7 +26,7 @@ Everything below works on the live URL.
 | Styling           | Tailwind CSS 4                                                                               |
 | Validation        | Zod, on the server for every input                                                           |
 | Hosting           | Vercel (functions pinned to Frankfurt, `fra1`) and Supabase (Frankfurt, `eu-central-1`)      |
-| Tests             | Vitest (unit), a two-user isolation script against a real database                           |
+| Tests             | Vitest (unit), Playwright (end-to-end), a two-user isolation script against a real database  |
 
 ## How it works
 
@@ -79,11 +79,11 @@ You need Node.js 22.18 or newer (developed on Node 24; the app itself runs on 20
 
 ### Environment variables
 
-| Name                                   | Required            | Purpose                                                                                          |
-| -------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------ |
-| `NEXT_PUBLIC_SUPABASE_URL`             | Yes                 | Supabase project URL                                                                             |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes                 | Publishable (public) key. Safe in the browser because Row Level Security protects the data       |
-| `SUPABASE_SERVICE_ROLE_KEY`            | For `test:rls` only | Secret key that bypasses RLS. Server-side only; never prefix it with `NEXT_PUBLIC_` or commit it |
+| Name                                   | Required                              | Purpose                                                                                          |
+| -------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Yes                                   | Supabase project URL                                                                             |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes                                   | Publishable (public) key. Safe in the browser because Row Level Security protects the data       |
+| `SUPABASE_SERVICE_ROLE_KEY`            | For `test:rls` and `test:e2e` cleanup | Secret key that bypasses RLS. Server-side only; never prefix it with `NEXT_PUBLIC_` or commit it |
 
 ## Scripts and tests
 
@@ -95,9 +95,12 @@ You need Node.js 22.18 or newer (developed on Node 24; the app itself runs on 20
 | `npm run typecheck`           | Generate route types and run `tsc --noEmit`                          |
 | `npm test`                    | Unit tests (Vitest) for the validation schemas                       |
 | `npm run test:rls`            | Two-user isolation test against the Supabase project in `.env.local` |
+| `npm run test:e2e`            | Browser tests (Playwright) at desktop and phone sizes                |
 | `npm run format`              | Prettier                                                             |
 
 `npm run test:rls` creates two throwaway users, then checks that user B cannot read, rename, edit, tick, delete, add to, move items into, or take ownership of user A's data, and that signed-out requests get nothing. It deletes both users and their data when it finishes, even if a check fails, and exits with code 1 if any check fails. It needs `SUPABASE_SERVICE_ROLE_KEY` to create and delete the users.
+
+`npm run test:e2e` builds the app, starts it on port 3100 and drives a real browser through the main flow: a signed-out visitor is redirected to login; a new user signs up, creates a list, adds two items, ticks one, refreshes, checks the open count on both pages, logs out, is redirected, and logs back in to find the data intact; a wrong password shows "Incorrect email or password". It runs once at desktop size and once at phone size, then deletes the accounts it created. Install the browser once with `npx playwright install chromium`.
 
 ## Security notes
 

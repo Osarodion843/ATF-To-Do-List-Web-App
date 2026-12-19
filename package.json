@@ -11,7 +11,8 @@
     "test": "vitest run --passWithNoTests",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test:rls": "node --env-file=.env.local scripts/test-rls.mts"
+    "test:rls": "node --env-file=.env.local scripts/test-rls.mts",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
