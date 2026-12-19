@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
+import { catchFailures, FAILURE_MESSAGE } from "@/lib/action-failures";
 import type { ActionState } from "@/lib/types";
 import { FieldError } from "./FieldError";
 import { SubmitButton } from "./SubmitButton";
@@ -30,7 +31,13 @@ export function AddForm({
   fields = {},
   autoFocus = false,
 }: AddFormProps) {
-  const [state, formAction] = useActionState<ActionState, FormData>(action, {});
+  const [state, formAction] = useActionState<ActionState, FormData>(
+    catchFailures(action, (formData) => ({
+      error: FAILURE_MESSAGE,
+      value: String(formData.get(fieldName) ?? ""),
+    })),
+    {},
+  );
   const inputRef = useRef<HTMLInputElement>(null);
   const errorId = `${id}-error`;
 

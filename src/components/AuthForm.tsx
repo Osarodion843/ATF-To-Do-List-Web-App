@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { catchFailures, FAILURE_MESSAGE } from "@/lib/action-failures";
 import { logIn, signUp, type AuthFormState } from "@/lib/actions/auth";
 import { FieldError } from "./FieldError";
 import { SubmitButton } from "./SubmitButton";
@@ -28,7 +29,10 @@ const MODES = {
 export function AuthForm({ mode }: { mode: keyof typeof MODES }) {
   const config = MODES[mode];
   const [state, formAction] = useActionState<AuthFormState, FormData>(
-    config.action,
+    catchFailures(config.action, (formData) => ({
+      formError: FAILURE_MESSAGE,
+      email: String(formData.get("email") ?? ""),
+    })),
     {},
   );
   const emailError = state.fieldErrors?.email;

@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { callSafely } from "@/lib/action-failures";
 import { addItem, deleteItem, setItemDone } from "@/lib/actions/items";
 import type { ActionState, Item } from "@/lib/types";
 import { AddForm } from "./AddForm";
@@ -57,7 +58,7 @@ export function ListView({ listId, name, items }: ListViewProps) {
     focusAfterRender.current = focusId;
     startTransition(async () => {
       showChange(change);
-      const result = await send();
+      const result = await callSafely(send);
       if (result.error) setError(result.error);
     });
   }

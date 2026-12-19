@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useId, useRef, type ReactNode } from "react";
+import { callSafely } from "@/lib/action-failures";
 import type { ActionState } from "@/lib/types";
 import { SubmitButton } from "./SubmitButton";
 
@@ -41,7 +42,7 @@ export function ConfirmDialog({
 
   const [state, formAction] = useActionState<ActionState, FormData>(
     async (prev, formData) => {
-      const result = await action(prev, formData);
+      const result = await callSafely(() => action(prev, formData));
       if (result.ok) dialogRef.current?.close();
       return result;
     },

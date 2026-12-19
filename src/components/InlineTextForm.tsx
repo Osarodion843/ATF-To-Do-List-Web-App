@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { catchFailures, FAILURE_MESSAGE } from "@/lib/action-failures";
 import type { ActionState } from "@/lib/types";
 import { FieldError } from "./FieldError";
 import { SubmitButton } from "./SubmitButton";
@@ -32,11 +33,17 @@ export function InlineTextForm({
   inputClassName = "",
 }: InlineTextFormProps) {
   const [state, formAction] = useActionState<ActionState, FormData>(
-    async (prev, formData) => {
-      const result = await action(prev, formData);
-      if (result.ok) onDone();
-      return result;
-    },
+    catchFailures(
+      async (prev, formData) => {
+        const result = await action(prev, formData);
+        if (result.ok) onDone();
+        return result;
+      },
+      (formData) => ({
+        error: FAILURE_MESSAGE,
+        value: String(formData.get(fieldName) ?? ""),
+      }),
+    ),
     {},
   );
   const inputId = `edit-${id}`;
