@@ -1,0 +1,7 @@
+.next
+node_modules
+next-env.d.ts
+package-lock.json
+prd.md
+implementation_plan.md
+AGENTS.md
