@@ -10,7 +10,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run --passWithNoTests",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test:rls": "node --env-file=.env.local scripts/test-rls.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

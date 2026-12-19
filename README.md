@@ -1,34 +1,118 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# To-Do
 
-## Getting Started
+A small, secure to-do list app with user accounts. Built by **Phantom Builders** for the ATF team warm-up exercise.
 
-First, run the development server:
+**Live app:** https://atf-to-do-list-web-app.vercel.app
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Sign up with any email and a password of at least 8 characters, create a list, add items and tick them off. Your lists are private to your account and saved on the server, so they appear on any device you log in from.
+
+## Features
+
+Everything below works on the live URL.
+
+- **Accounts:** sign up, log in and log out with email and password. The session survives refreshes and reopening the browser. Errors are specific ("Incorrect email or password", "An account with this email already exists") and never reveal which credential was wrong.
+- **Protected pages:** signed-out visitors are sent to the login page. After logging out, the Back button shows no list data.
+- **Lists:** create, rename in place, and delete after a confirmation that names the list. You only ever see your own lists, newest first, each with its "N open" count.
+- **Items:** add (Enter submits), edit in place, tick and untick, and delete. Done items are struck through, dimmed and grouped under their own "Done" heading, so the state is never shown by colour alone. Ticks appear instantly and roll back with a message if the server rejects them.
+- **Designed states:** empty states that say what to do next, loading skeletons, a "Try again" error page, inline messages when the connection drops, and a not-found page for lists that do not exist or belong to someone else.
+- **Responsive and accessible:** usable from 360 px wide with no sideways scrolling and touch targets of at least 44 px. Every input has a label, focus is always visible, the delete dialog keeps focus inside it and closes on Escape, and a "Skip to content" link leads past the header.
+
+## Stack and hosting
+
+| Area              | Choice                                                                                       |
+| ----------------- | -------------------------------------------------------------------------------------------- |
+| Framework         | [Next.js 16](https://nextjs.org) (App Router, Server Actions), React 19, TypeScript (strict) |
+| Auth and database | [Supabase](https://supabase.com): Postgres, Supabase Auth, Row Level Security                |
+| Styling           | Tailwind CSS 4                                                                               |
+| Validation        | Zod, on the server for every input                                                           |
+| Hosting           | Vercel (functions pinned to Frankfurt, `fra1`) and Supabase (Frankfurt, `eu-central-1`)      |
+| Tests             | Vitest (unit), a two-user isolation script against a real database                           |
+
+## How it works
+
+- **Authentication.** Supabase Auth stores and hashes passwords; the app never sees or stores them. The session lives in HTTP cookies managed by `@supabase/ssr`. `src/proxy.ts` (Next.js 16's name for middleware) refreshes the session on every page request and redirects signed-out visitors away from `/lists`. The signed-in layout checks again with `getClaims()`, which verifies the token's signature, so the redirect is never the only protection.
+- **Authorisation.** Row Level Security is enabled on both tables. Every policy compares `user_id` with `auth.uid()`, and an item can only be added to or moved into a list its owner owns. The open-count view runs with the caller's permissions (`security_invoker`). The anonymous role has no access to any table. The owner of a new row is filled in by the database from the session, never read from a form. See [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql).
+- **Mutations.** All changes go through Server Actions in [`src/lib/actions`](src/lib/actions). Each one re-checks the session, validates its input with Zod, and returns `{ ok }` or `{ error }` instead of throwing for expected failures. The client wraps every call so a dropped connection becomes an inline message rather than a crash.
+- **Rendering.** Every page is per-user and rendered at request time. Next.js's Cache Components feature is deliberately left off so that signed-in pages are never served from a cache after logout.
+
+```
+src/
+  app/            routes: (auth)/login, (auth)/signup, (app)/lists, (app)/lists/[id], api/health
+  components/     UI components (forms, list and item rows, dialog, error and loading states)
+  lib/
+    actions/      Server Actions: auth, lists, items
+    supabase/     browser, server, proxy and service-role clients
+    auth.ts       current-user helper (per-request, verified)
+    validation.ts Zod schemas shared by actions and tests
+  proxy.ts        session refresh and route protection
+supabase/migrations/0001_init.sql   tables, triggers, RLS policies, view, grants
+scripts/test-rls.mts                 two-user isolation test
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Run it locally
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+You need Node.js 22.18 or newer (developed on Node 24; the app itself runs on 20.9+, but `npm run test:rls` runs TypeScript directly), npm, and a free Supabase account.
 
-## Learn More
+1. **Clone and install**
 
-To learn more about Next.js, take a look at the following resources:
+   ```bash
+   git clone https://github.com/Osarodion843/ATF-To-Do-List-Web-App.git
+   cd ATF-To-Do-List-Web-App
+   npm install
+   ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+2. **Create a Supabase project** at [supabase.com](https://supabase.com). Then, in its dashboard:
+   - **SQL Editor:** paste the contents of `supabase/migrations/0001_init.sql` and run it.
+   - **Authentication → Sign In / Providers:** turn **off** "Confirm email", and in the Email provider set the minimum password length to **8**.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+3. **Add your keys.** Copy the example file and fill in the values from **Project Settings → API Keys**:
 
-## Deploy on Vercel
+   ```bash
+   cp .env.example .env.local
+   ```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+4. **Start the app** and open http://localhost:3000
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+   ```bash
+   npm run dev
+   ```
+
+### Environment variables
+
+| Name                                   | Required            | Purpose                                                                                          |
+| -------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------ |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Yes                 | Supabase project URL                                                                             |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes                 | Publishable (public) key. Safe in the browser because Row Level Security protects the data       |
+| `SUPABASE_SERVICE_ROLE_KEY`            | For `test:rls` only | Secret key that bypasses RLS. Server-side only; never prefix it with `NEXT_PUBLIC_` or commit it |
+
+## Scripts and tests
+
+| Command                       | What it does                                                         |
+| ----------------------------- | -------------------------------------------------------------------- |
+| `npm run dev`                 | Start the development server                                         |
+| `npm run build` / `npm start` | Production build and server                                          |
+| `npm run lint`                | ESLint                                                               |
+| `npm run typecheck`           | Generate route types and run `tsc --noEmit`                          |
+| `npm test`                    | Unit tests (Vitest) for the validation schemas                       |
+| `npm run test:rls`            | Two-user isolation test against the Supabase project in `.env.local` |
+| `npm run format`              | Prettier                                                             |
+
+`npm run test:rls` creates two throwaway users, then checks that user B cannot read, rename, edit, tick, delete, add to, move items into, or take ownership of user A's data, and that signed-out requests get nothing. It deletes both users and their data when it finishes, even if a check fails, and exits with code 1 if any check fails. It needs `SUPABASE_SERVICE_ROLE_KEY` to create and delete the users.
+
+## Security notes
+
+- Passwords are hashed by Supabase Auth and never touch the app's own code or tables.
+- No secrets are committed: only `.env.example` with placeholders is in git. The service-role key is only used by the test script and is never imported into browser code.
+- Row Level Security enforces isolation in the database itself, so it holds even for requests that bypass the UI.
+- Every Server Action re-verifies the session and validates input on the server.
+- All traffic is HTTPS. Responses carry security headers: `frame-ancestors 'none'` and `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, a strict referrer policy, a permissions policy, and HSTS. There is no script-source Content Security Policy, because Next.js inline scripts would need per-request nonces.
+
+## Known issues and limits
+
+- The free Supabase plan can pause a project after a period of inactivity. A scheduled keep-alive is planned before submission.
+- There is no password reset by email: email sending is not configured for this exercise.
+- Email confirmation is off by design, so that a new user can start immediately, as the brief requires.
+
+## Deliberately left out
+
+Drag-and-drop reordering, list sharing, social sign-in, password reset, teams and offline mode. Each would add risk to the core app, and none is needed for a simple, secure personal to-do list.
