@@ -45,6 +45,12 @@
   .btn-secondary {
     @apply border border-line bg-surface hover:bg-canvas;
   }
+  .btn-danger {
+    @apply bg-danger text-white hover:bg-red-800;
+  }
+  .btn-ghost {
+    @apply px-3 text-sm hover:bg-canvas;
+  }
   .link {
     @apply font-medium text-accent underline-offset-2 hover:underline;
   }

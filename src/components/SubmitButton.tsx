@@ -6,7 +6,7 @@ import { useFormStatus } from "react-dom";
 type SubmitButtonProps = {
   children: ReactNode;
   pendingLabel: string;
-  variant?: "primary" | "secondary";
+  variant?: "primary" | "secondary" | "danger";
   className?: string;
 };
 
