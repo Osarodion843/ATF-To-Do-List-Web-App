@@ -35,7 +35,10 @@ type ListViewProps = { listId: string; name: string; items: Item[] };
  */
 export function ListView({ listId, name, items }: ListViewProps) {
   const [shownItems, showChange] = useOptimistic(items, applyChange);
-  const [error, setError] = useState<string>();
+  // A failure message belongs to the items it was shown with: once fresh items
+  // arrive from the server, it is stale and hidden.
+  const [failure, setFailure] = useState<{ message: string; items: Item[] }>();
+  const error = failure?.items === items ? failure.message : undefined;
   const focusAfterRender = useRef<string | null>(null);
   const addInputId = "new-item-text";
 
@@ -54,12 +57,12 @@ export function ListView({ listId, name, items }: ListViewProps) {
     focusId: string,
     send: () => Promise<ActionState>,
   ) {
-    setError(undefined);
+    setFailure(undefined);
     focusAfterRender.current = focusId;
     startTransition(async () => {
       showChange(change);
       const result = await callSafely(send);
-      if (result.error) setError(result.error);
+      if (result.error) setFailure({ message: result.error, items });
     });
   }
 
