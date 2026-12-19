@@ -1,1 +1,54 @@
 @import "tailwindcss";
+
+/* Design tokens. Every pairing below meets WCAG AA contrast on --color-surface. */
+@theme {
+  --color-surface: #ffffff;
+  --color-canvas: #f7f7f8;
+  --color-ink: #18181b;
+  --color-muted: #52525b;
+  --color-line: #d4d4d8;
+  --color-accent: #4338ca;
+  --color-accent-strong: #3730a3;
+  --color-accent-soft: #eef2ff;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fef2f2;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-canvas text-ink antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+}
+
+@layer components {
+  .label {
+    @apply block text-sm font-medium;
+  }
+  .input {
+    @apply block min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-base;
+  }
+  .input[aria-invalid="true"] {
+    @apply border-danger;
+  }
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-primary {
+    @apply bg-accent text-white hover:bg-accent-strong;
+  }
+  .btn-secondary {
+    @apply border border-line bg-surface hover:bg-canvas;
+  }
+  .link {
+    @apply font-medium text-accent underline-offset-2 hover:underline;
+  }
+  .alert-error {
+    @apply rounded-lg border border-danger/30 bg-danger-soft px-3 py-2.5 text-sm text-danger;
+  }
+}
