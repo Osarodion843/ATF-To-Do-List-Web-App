@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { createList } from "@/lib/actions/lists";
 import type { ActionState } from "@/lib/types";
 import { FieldError } from "./FieldError";
@@ -11,6 +11,12 @@ export function NewListForm({ autoFocus = false }: { autoFocus?: boolean }) {
     createList,
     {},
   );
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Stay in the field after adding, so several lists can be typed in a row.
+  useEffect(() => {
+    if (state.ok) inputRef.current?.focus();
+  }, [state]);
 
   return (
     <form action={formAction} noValidate className="space-y-1.5">
@@ -25,8 +31,9 @@ export function NewListForm({ autoFocus = false }: { autoFocus?: boolean }) {
           placeholder="e.g. Groceries"
           autoComplete="off"
           autoFocus={autoFocus}
-          // Re-mount to show the rejected value, or to clear after success.
-          key={state.ok ? "cleared" : state.value}
+          ref={inputRef}
+          // The form resets after each submit; re-mount to restore a rejected value.
+          key={state.value}
           defaultValue={state.value}
           aria-invalid={state.error ? true : undefined}
           aria-describedby={state.error ? "new-list-error" : undefined}

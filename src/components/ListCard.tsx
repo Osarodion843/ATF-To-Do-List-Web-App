@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { deleteList, renameList } from "@/lib/actions/lists";
 import type { ActionState, ListSummary } from "@/lib/types";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -11,10 +11,26 @@ import { SubmitButton } from "./SubmitButton";
 
 export function ListCard({ list }: { list: ListSummary }) {
   const [editing, setEditing] = useState(false);
+  const renameButtonRef = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
+
+  function stopEditing() {
+    returnFocus.current = true;
+    setEditing(false);
+  }
+
+  // After saving or cancelling, put keyboard focus back on "Rename".
+  useEffect(() => {
+    if (!editing && returnFocus.current) {
+      returnFocus.current = false;
+      renameButtonRef.current?.focus();
+    }
+  }, [editing]);
+
   const [state, formAction] = useActionState<ActionState, FormData>(
     async (prev, formData) => {
       const result = await renameList(prev, formData);
-      if (result.ok) setEditing(false);
+      if (result.ok) stopEditing();
       return result;
     },
     {},
@@ -39,7 +55,7 @@ export function ListCard({ list }: { list: ListSummary }) {
               defaultValue={state.value ?? list.name}
               key={state.value}
               onKeyDown={(event) => {
-                if (event.key === "Escape") setEditing(false);
+                if (event.key === "Escape") stopEditing();
               }}
               aria-invalid={state.error ? true : undefined}
               aria-describedby={state.error ? errorId : undefined}
@@ -49,7 +65,7 @@ export function ListCard({ list }: { list: ListSummary }) {
               <SubmitButton pendingLabel="Saving…">Save</SubmitButton>
               <button
                 type="button"
-                onClick={() => setEditing(false)}
+                onClick={stopEditing}
                 className="btn btn-secondary"
               >
                 Cancel
@@ -72,6 +88,7 @@ export function ListCard({ list }: { list: ListSummary }) {
         <OpenCount open={list.open_count} className="text-sm text-muted" />
       </Link>
       <button
+        ref={renameButtonRef}
         type="button"
         onClick={() => setEditing(true)}
         aria-label={`Rename ${list.name}`}
