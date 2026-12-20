@@ -8,9 +8,17 @@ import {
   useState,
 } from "react";
 import { callSafely } from "@/lib/action-failures";
-import { addItem, deleteItem, setItemDone } from "@/lib/actions/items";
+import {
+  addItem,
+  clearCompleted,
+  deleteItem,
+  setItemDone,
+} from "@/lib/actions/items";
+import type { ItemFilter } from "@/lib/item-filter";
 import type { ActionState, Item } from "@/lib/types";
 import { AddForm } from "./AddForm";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { FilterTabs } from "./FilterTabs";
 import { ItemRow } from "./ItemRow";
 import { ListTitle } from "./ListTitle";
 import { OpenCount } from "./OpenCount";
@@ -26,14 +34,19 @@ function applyChange(items: Item[], change: Change): Item[] {
   );
 }
 
-type ListViewProps = { listId: string; name: string; items: Item[] };
+type ListViewProps = {
+  listId: string;
+  name: string;
+  items: Item[];
+  filter: ItemFilter;
+};
 
 /**
- * One list: its heading and open count, the add form, then open items and a
- * separate "Done" section. Ticks and deletes show instantly and roll back,
- * with a message, if the server rejects them.
+ * One list: its heading and open count, the add form, an All / Open / Done
+ * filter, then open items and a separate "Done" section. Ticks and deletes
+ * show instantly and roll back, with a message, if the server rejects them.
  */
-export function ListView({ listId, name, items }: ListViewProps) {
+export function ListView({ listId, name, items, filter }: ListViewProps) {
   const [shownItems, showChange] = useOptimistic(items, applyChange);
   // A failure message belongs to the items it was shown with: once fresh items
   // arrive from the server, it is stale and hidden.
@@ -44,6 +57,8 @@ export function ListView({ listId, name, items }: ListViewProps) {
 
   const open = shownItems.filter((item) => !item.done);
   const done = shownItems.filter((item) => item.done);
+  const showOpen = filter !== "done";
+  const showDone = filter !== "open";
 
   // A ticked item moves to the other section; keep keyboard focus on it.
   useEffect(() => {
@@ -114,21 +129,57 @@ export function ListView({ listId, name, items }: ListViewProps) {
         </p>
       ) : (
         <>
-          <section aria-labelledby="open-heading">
-            <h2 id="open-heading" className="mb-2 font-semibold">
-              To do{" "}
-              <span className="font-normal text-muted">({open.length})</span>
-            </h2>
-            {open.length === 0 ? (
-              <p className="text-muted">Nothing left to do. Nice work!</p>
-            ) : (
-              <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
-                {rows(open)}
-              </ul>
-            )}
-          </section>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <FilterTabs
+              listId={listId}
+              current={filter}
+              counts={{
+                all: shownItems.length,
+                open: open.length,
+                done: done.length,
+              }}
+            />
+            <ConfirmDialog
+              trigger="Clear completed"
+              triggerLabel={`Clear completed (${done.length})`}
+              triggerClassName="btn btn-secondary text-sm"
+              title="Clear completed items?"
+              description={
+                <p>
+                  The {done.length} done {done.length === 1 ? "item" : "items"}{" "}
+                  in <strong className="text-ink">{name}</strong> will be
+                  permanently deleted.
+                </p>
+              }
+              confirmLabel="Clear completed"
+              pendingLabel="Clearing…"
+              action={clearCompleted}
+              fields={{ listId }}
+              disabled={done.length === 0}
+            />
+          </div>
 
-          {done.length > 0 && (
+          {showOpen && (
+            <section aria-labelledby="open-heading">
+              <h2 id="open-heading" className="mb-2 font-semibold">
+                To do{" "}
+                <span className="font-normal text-muted">({open.length})</span>
+              </h2>
+              {open.length === 0 ? (
+                <p className="text-muted">Nothing left to do. Nice work!</p>
+              ) : (
+                <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+                  {rows(open)}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {showDone && filter === "done" && done.length === 0 && (
+            <p className="text-muted">No completed items yet.</p>
+          )}
+
+          {showDone && done.length > 0 && (
             <section aria-labelledby="done-heading">
               <h2 id="done-heading" className="mb-2 font-semibold">
                 Done{" "}

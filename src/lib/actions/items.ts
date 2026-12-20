@@ -106,3 +106,24 @@ export async function deleteItem(itemId: string): Promise<ActionState> {
   refreshLists();
   return { ok: true };
 }
+
+/** Deletes every done item in one of the caller's lists. */
+export async function clearCompleted(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  await requireUser();
+  const listId = uuid.safeParse(formData.get("listId"));
+  if (!listId.success) return { error: LIST_GONE };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("items")
+    .delete()
+    .eq("list_id", listId.data)
+    .eq("done", true);
+  if (error) return { error: GENERIC_ERROR };
+
+  refreshLists();
+  return { ok: true };
+}

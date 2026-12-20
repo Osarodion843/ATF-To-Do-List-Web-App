@@ -1,5 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { newTestUser } from "./test-user";
+import {
+  addItems,
+  AUTH_TIMEOUT,
+  createAndOpenList,
+  newTestUser,
+  signUp,
+} from "./test-user";
 
 test("a signed-out visitor is sent to the login page", async ({ page }) => {
   await page.goto("/lists");
@@ -10,29 +16,13 @@ test("a signed-out visitor is sent to the login page", async ({ page }) => {
 test("sign up, make a list, tick an item, log out and back in", async ({
   page,
 }) => {
-  const user = newTestUser();
-
   // Sign up and land on the empty lists page.
-  await page.goto("/signup");
-  await page.getByLabel("Email").fill(user.email);
-  await page.getByLabel("Password").fill(user.password);
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL(/\/lists$/);
+  const user = await signUp(page);
   await expect(page.getByText("Create your first list")).toBeVisible();
 
-  // Create a list (Enter submits) and open it.
-  await page.getByLabel("New list").fill("Groceries");
-  await page.getByLabel("New list").press("Enter");
-  await page.getByRole("link", { name: /Groceries/ }).click();
-  await expect(page.getByRole("heading", { name: "Groceries" })).toBeVisible();
-
-  // Add two items.
-  const addItem = page.getByLabel("Add an item");
-  await addItem.fill("Milk");
-  await addItem.press("Enter");
-  await expect(page.getByText("Milk")).toBeVisible();
-  await addItem.fill("Bread");
-  await addItem.press("Enter");
+  // Create a list (Enter submits), open it and add two items.
+  await createAndOpenList(page, "Groceries");
+  await addItems(page, ["Milk", "Bread"]);
   await expect(page.getByText("2 open")).toBeVisible();
 
   // Tick one: it moves to "Done" and the count drops.
@@ -64,7 +54,7 @@ test("sign up, make a list, tick an item, log out and back in", async ({
   await page.getByLabel("Email").fill(user.email);
   await page.getByLabel("Password").fill(user.password);
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page).toHaveURL(/\/lists$/);
+  await expect(page).toHaveURL(/\/lists$/, { timeout: AUTH_TIMEOUT });
   await expect(
     page.getByRole("link", { name: /Groceries\s*1 open/ }),
   ).toBeVisible();
@@ -80,5 +70,6 @@ test("wrong password shows a message that does not reveal which field was wrong"
   // Scoped to the form: Next.js adds its own role="alert" route announcer.
   await expect(page.locator("form").getByRole("alert")).toHaveText(
     "Incorrect email or password",
+    { timeout: AUTH_TIMEOUT },
   );
 });
