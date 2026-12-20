@@ -14,6 +14,8 @@ Everything below works on the live URL.
 - **Protected pages:** signed-out visitors are sent to the login page. After logging out, the Back button shows no list data.
 - **Lists:** create, rename in place, and delete after a confirmation that names the list. You only ever see your own lists, newest first, each with its "N open" count.
 - **Items:** add (Enter submits), edit in place, tick and untick, and delete. Done items are struck through, dimmed and grouped under their own "Done" heading, so the state is never shown by colour alone. Ticks appear instantly and roll back with a message if the server rejects them.
+- **Filter and clear completed:** show All, Open or Done items, with counts. The choice is kept in the URL (`?filter=open`), so it survives a refresh. "Clear completed" deletes a list's done items after a confirmation and is disabled when there are none.
+- **Dark mode:** follows the device's light or dark setting by default, including live changes. A toggle in the header switches theme and is remembered on that device. A small script in `<head>` applies the theme before the first paint, so there is no flash of the wrong colours. Both themes meet WCAG AA contrast (`npm run check:contrast`).
 - **Designed states:** empty states that say what to do next, loading skeletons, a "Try again" error page, inline messages when the connection drops, and a not-found page for lists that do not exist or belong to someone else.
 - **Responsive and accessible:** usable from 360 px wide with no sideways scrolling and touch targets of at least 44 px. Every input has a label, focus is always visible, the delete dialog keeps focus inside it and closes on Escape, and a "Skip to content" link leads past the header.
 
@@ -96,6 +98,7 @@ You need Node.js 22.18 or newer (developed on Node 24; the app itself runs on 20
 | `npm test`                    | Unit tests (Vitest) for the validation schemas                       |
 | `npm run test:rls`            | Two-user isolation test against the Supabase project in `.env.local` |
 | `npm run test:e2e`            | Browser tests (Playwright) at desktop and phone sizes                |
+| `npm run check:contrast`      | WCAG AA contrast check of both colour themes                         |
 | `npm run format`              | Prettier                                                             |
 
 `npm run test:rls` creates two throwaway users, then checks that user B cannot read, rename, edit, tick, delete, add to, move items into, or take ownership of user A's data, and that signed-out requests get nothing. It deletes both users and their data when it finishes, even if a check fails, and exits with code 1 if any check fails. It needs `SUPABASE_SERVICE_ROLE_KEY` to create and delete the users.
@@ -108,7 +111,7 @@ You need Node.js 22.18 or newer (developed on Node 24; the app itself runs on 20
 - No secrets are committed: only `.env.example` with placeholders is in git. The service-role key is only used by the test script and is never imported into browser code.
 - Row Level Security enforces isolation in the database itself, so it holds even for requests that bypass the UI.
 - Every Server Action re-verifies the session and validates input on the server.
-- All traffic is HTTPS. Responses carry security headers: `frame-ancestors 'none'` and `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, a strict referrer policy, a permissions policy, and HSTS. There is no script-source Content Security Policy, because Next.js inline scripts would need per-request nonces.
+- All traffic is HTTPS. Responses carry security headers: `frame-ancestors 'none'` and `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, a strict referrer policy, a permissions policy, and HSTS. There is no script-source Content Security Policy, because Next.js inline scripts would need per-request nonces. The app's only own inline script is the fixed theme snippet in `src/lib/theme.ts`, which contains no user data.
 
 ## Known issues and limits
 

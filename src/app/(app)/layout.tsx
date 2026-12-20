@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { logOut } from "@/lib/actions/auth";
 import { SubmitButton } from "@/components/SubmitButton";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   // Defence in depth: the proxy already redirects signed-out visitors.
@@ -30,6 +31,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             >
               {user.email}
             </span>
+            <ThemeToggle />
             <form action={logOut}>
               <SubmitButton variant="secondary" pendingLabel="Logging out…">
                 Log out

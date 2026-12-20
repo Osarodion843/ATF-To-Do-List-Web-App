@@ -12,6 +12,9 @@ const remoteBaseURL = process.env.E2E_BASE_URL;
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: false,
+  // Every test does real round trips to Supabase; keep load modest and allow time.
+  workers: 2,
+  timeout: 60_000,
   retries: 0,
   reporter: "list",
   globalTeardown: "./tests/e2e/global-teardown.ts",

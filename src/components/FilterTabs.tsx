@@ -28,7 +28,7 @@ export function FilterTabs({ listId, current, counts }: FilterTabsProps) {
                 scroll={false}
                 aria-current={active ? "page" : undefined}
                 className={`flex min-h-11 items-center rounded-md px-3 text-sm font-medium ${
-                  active ? "bg-accent text-white" : "hover:bg-canvas"
+                  active ? "bg-accent text-on-accent" : "hover:bg-canvas"
                 }`}
               >
                 {LABELS[filter]}

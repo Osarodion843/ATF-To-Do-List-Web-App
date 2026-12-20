@@ -1,23 +1,67 @@
 @import "tailwindcss";
 
-/* Design tokens. Every pairing below meets WCAG AA contrast on --color-surface. */
-@theme {
-  --color-surface: #ffffff;
-  --color-canvas: #f7f7f8;
-  --color-ink: #18181b;
-  --color-muted: #52525b;
-  --color-line: #d4d4d8;
-  --color-accent: #4338ca;
-  --color-accent-strong: #3730a3;
-  --color-accent-soft: #eef2ff;
-  --color-danger: #b91c1c;
-  --color-danger-soft: #fef2f2;
+/*
+ * Design tokens. Utilities like bg-surface and text-muted read these variables,
+ * so every component follows the active theme without dark: variants.
+ * Each text/background pairing meets WCAG AA in both themes
+ * (checked by scripts/check-contrast.mjs).
+ */
+@theme inline {
+  --color-surface: var(--surface);
+  --color-canvas: var(--canvas);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-field: var(--field);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-danger: var(--danger);
+  --color-danger-strong: var(--danger-strong);
+  --color-danger-soft: var(--danger-soft);
+  --color-on-danger: var(--on-danger);
+}
+
+/* Light is the default, so the page is readable even if the theme script never runs. */
+:root {
+  color-scheme: light;
+  --surface: #ffffff;
+  --canvas: #f7f7f8;
+  --ink: #18181b;
+  --muted: #52525b;
+  --line: #d4d4d8;
+  --field: #71717a;
+  --accent: #4338ca;
+  --accent-strong: #3730a3;
+  --accent-soft: #eef2ff;
+  --on-accent: #ffffff;
+  --danger: #b91c1c;
+  --danger-strong: #991b1b;
+  --danger-soft: #fef2f2;
+  --on-danger: #ffffff;
+}
+
+/* Set on <html> before first paint by the theme script in the root layout. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #1c1c21;
+  --canvas: #111114;
+  --ink: #f4f4f5;
+  --muted: #a1a1aa;
+  --line: #3f3f46;
+  --field: #8b8b94;
+  --accent: #a5b4fc;
+  --accent-strong: #c7d2fe;
+  --accent-soft: #1e1b4b;
+  --on-accent: #1e1b4b;
+  --danger: #f87171;
+  --danger-strong: #fca5a5;
+  --danger-soft: #2a1215;
+  --on-danger: #1f0a0a;
 }
 
 @layer base {
-  html {
-    color-scheme: light;
-  }
   body {
     @apply bg-canvas text-ink antialiased;
   }
@@ -31,7 +75,7 @@
     @apply block text-sm font-medium;
   }
   .input {
-    @apply block min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-base;
+    @apply block min-h-11 w-full rounded-lg border border-field bg-surface px-3 text-base;
   }
   .input[aria-invalid="true"] {
     @apply border-danger;
@@ -40,13 +84,13 @@
     @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60;
   }
   .btn-primary {
-    @apply bg-accent text-white hover:bg-accent-strong;
+    @apply bg-accent text-on-accent hover:bg-accent-strong;
   }
   .btn-secondary {
     @apply border border-line bg-surface hover:bg-canvas;
   }
   .btn-danger {
-    @apply bg-danger text-white hover:bg-red-800;
+    @apply bg-danger text-on-danger hover:bg-danger-strong;
   }
   .btn-ghost {
     @apply px-3 text-sm hover:bg-canvas;

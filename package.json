@@ -12,7 +12,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test:rls": "node --env-file=.env.local scripts/test-rls.mts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "check:contrast": "node scripts/check-contrast.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
