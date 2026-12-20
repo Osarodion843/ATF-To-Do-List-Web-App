@@ -36,5 +36,23 @@ export const itemTextSchema = z
   .min(1, { error: "Enter some text" })
   .max(500, { error: "Keep it to 500 characters or fewer" });
 
+const DUE_YEAR_MIN = 2000;
+const DUE_YEAR_MAX = 2100;
+
+/**
+ * An optional due date: "" clears it (null), otherwise a UTC ISO timestamp.
+ * The browser converts the user's local date and time to UTC before sending.
+ */
+export const dueAtSchema = z.union([
+  z.literal("").transform(() => null),
+  z.iso.datetime({ error: "Enter a valid date and time" }).refine(
+    (value) => {
+      const year = new Date(value).getUTCFullYear();
+      return year >= DUE_YEAR_MIN && year <= DUE_YEAR_MAX;
+    },
+    { error: "Choose a date between 2000 and 2100" },
+  ),
+]);
+
 export type LogInInput = z.infer<typeof logInSchema>;
 export type SignUpInput = z.infer<typeof signUpSchema>;

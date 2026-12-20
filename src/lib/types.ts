@@ -13,7 +13,18 @@ export type Item = {
   list_id: string;
   text: string;
   done: boolean;
+  /** UTC ISO timestamp, or null when the item has no due date. */
+  due_at: string | null;
   created_at: string;
+};
+
+/** An open item due soon or overdue, with the list it belongs to. */
+export type DueItem = {
+  id: string;
+  text: string;
+  due_at: string;
+  list_id: string;
+  list_name: string;
 };
 
 /** Result of a form-driven server action. */

@@ -5,6 +5,7 @@ import { ListView } from "@/components/ListView";
 import { parseItemFilter } from "@/lib/item-filter";
 import { getItems } from "@/lib/items";
 import { getListSummary } from "@/lib/lists";
+import { requestTime } from "@/lib/request-time";
 
 export async function generateMetadata({
   params,
@@ -36,6 +37,7 @@ export default async function ListPage({
         name={list.name}
         items={items}
         filter={filter}
+        now={requestTime()}
       />
     </div>
   );

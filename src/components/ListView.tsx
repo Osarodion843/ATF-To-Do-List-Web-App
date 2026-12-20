@@ -14,10 +14,12 @@ import {
   deleteItem,
   setItemDone,
 } from "@/lib/actions/items";
+import { isOverdue, withDueAt } from "@/lib/due-dates";
 import type { ItemFilter } from "@/lib/item-filter";
 import type { ActionState, Item } from "@/lib/types";
 import { AddForm } from "./AddForm";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { DueInput } from "./DueInput";
 import { FilterTabs } from "./FilterTabs";
 import { ItemRow } from "./ItemRow";
 import { ListTitle } from "./ListTitle";
@@ -39,14 +41,18 @@ type ListViewProps = {
   name: string;
   items: Item[];
   filter: ItemFilter;
+  /** Server time of this render, so overdue states match on server and client. */
+  now: number;
 };
+
+const addItemWithDue = withDueAt(addItem);
 
 /**
  * One list: its heading and open count, the add form, an All / Open / Done
  * filter, then open items and a separate "Done" section. Ticks and deletes
  * show instantly and roll back, with a message, if the server rejects them.
  */
-export function ListView({ listId, name, items, filter }: ListViewProps) {
+export function ListView({ listId, name, items, filter, now }: ListViewProps) {
   const [shownItems, showChange] = useOptimistic(items, applyChange);
   // A failure message belongs to the items it was shown with: once fresh items
   // arrive from the server, it is stale and hidden.
@@ -93,7 +99,13 @@ export function ListView({ listId, name, items, filter }: ListViewProps) {
 
   const rows = (section: Item[]) =>
     section.map((item) => (
-      <ItemRow key={item.id} item={item} onToggle={toggle} onDelete={remove} />
+      <ItemRow
+        key={item.id}
+        item={item}
+        overdue={isOverdue(item, now)}
+        onToggle={toggle}
+        onDelete={remove}
+      />
     ));
 
   return (
@@ -111,8 +123,9 @@ export function ListView({ listId, name, items, filter }: ListViewProps) {
           fieldName="text"
           maxLength={500}
           submitLabel="Add"
-          action={addItem}
+          action={addItemWithDue}
           fields={{ listId }}
+          extra={<DueInput id="new-item-due" />}
           autoFocus={shownItems.length === 0}
         />
       </section>

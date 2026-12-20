@@ -15,6 +15,7 @@ export default defineConfig({
   // Every test does real round trips to Supabase; keep load modest and allow time.
   workers: 2,
   timeout: 60_000,
+  expect: { timeout: 10_000 },
   retries: 0,
   reporter: "list",
   globalTeardown: "./tests/e2e/global-teardown.ts",

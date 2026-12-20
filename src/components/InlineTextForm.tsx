@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, type ReactNode } from "react";
 import { catchFailures, FAILURE_MESSAGE } from "@/lib/action-failures";
 import type { ActionState } from "@/lib/types";
 import { FieldError } from "./FieldError";
@@ -18,6 +18,8 @@ type InlineTextFormProps = {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   onDone: () => void;
   inputClassName?: string;
+  /** Optional extra fields shown under the text input, e.g. a due date. */
+  extra?: ReactNode;
 };
 
 /** Edit-in-place text form: Enter saves, Escape or Cancel leaves unchanged. */
@@ -31,6 +33,7 @@ export function InlineTextForm({
   action,
   onDone,
   inputClassName = "",
+  extra,
 }: InlineTextFormProps) {
   const [state, formAction] = useActionState<ActionState, FormData>(
     catchFailures(
@@ -50,7 +53,14 @@ export function InlineTextForm({
   const errorId = `edit-error-${id}`;
 
   return (
-    <form action={formAction} noValidate className="w-full space-y-1.5">
+    <form
+      action={formAction}
+      noValidate
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onDone();
+      }}
+      className="w-full space-y-1.5"
+    >
       {Object.entries(fields).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
@@ -67,9 +77,6 @@ export function InlineTextForm({
           // The form resets after each submit; re-mount to keep a rejected value.
           key={state.value}
           defaultValue={state.value ?? initialValue}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") onDone();
-          }}
           aria-invalid={state.error ? true : undefined}
           aria-describedby={state.error ? errorId : undefined}
           className={`input min-w-0 flex-1 basis-48 ${inputClassName}`}
@@ -81,6 +88,7 @@ export function InlineTextForm({
           </button>
         </div>
       </div>
+      {extra}
       <FieldError id={errorId} message={state.error} />
     </form>
   );

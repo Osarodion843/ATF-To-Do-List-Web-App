@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
+  dueAtSchema,
   itemTextSchema,
   listNameSchema,
   logInSchema,
@@ -106,5 +107,32 @@ describe("itemTextSchema", () => {
   it("accepts 500 characters and rejects 501", () => {
     expect(itemTextSchema.safeParse("x".repeat(500)).success).toBe(true);
     expect(itemTextSchema.safeParse("x".repeat(501)).success).toBe(false);
+  });
+});
+
+describe("dueAtSchema", () => {
+  it("treats an empty value as no due date", () => {
+    expect(dueAtSchema.parse("")).toBeNull();
+  });
+
+  it("accepts a UTC timestamp", () => {
+    expect(dueAtSchema.parse("2026-12-21T13:00:00.000Z")).toBe(
+      "2026-12-21T13:00:00.000Z",
+    );
+  });
+
+  it.each(["2026-12-21T14:00", "2026-12-21T14:00:00+01:00", "tomorrow"])(
+    "rejects %j (not a UTC timestamp)",
+    (value) => {
+      expect(firstError(dueAtSchema.safeParse(value))).toBe(
+        "Enter a valid date and time",
+      );
+    },
+  );
+
+  it("rejects dates outside 2000-2100", () => {
+    expect(firstError(dueAtSchema.safeParse("1999-12-31T23:00:00.000Z"))).toBe(
+      "Choose a date between 2000 and 2100",
+    );
   });
 });

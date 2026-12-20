@@ -65,7 +65,7 @@ export function ConfirmDialog({
         ref={dialogRef}
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-xl bg-surface p-5 text-ink shadow-xl backdrop:bg-black/40"
+        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-xl border border-line bg-surface p-5 text-ink shadow-xl backdrop:bg-black/40"
       >
         <h2 id={titleId} className="text-lg font-semibold">
           {title}

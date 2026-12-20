@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, type ReactNode } from "react";
 import { catchFailures, FAILURE_MESSAGE } from "@/lib/action-failures";
 import type { ActionState } from "@/lib/types";
 import { FieldError } from "./FieldError";
@@ -17,6 +17,8 @@ type AddFormProps = {
   /** Hidden fields sent with each submit, e.g. the parent list id. */
   fields?: Record<string, string>;
   autoFocus?: boolean;
+  /** Optional extra fields shown under the main input, e.g. a due date. */
+  extra?: ReactNode;
 };
 
 /** Single-field "add" form. Enter submits; focus stays put for the next entry. */
@@ -30,6 +32,7 @@ export function AddForm({
   action,
   fields = {},
   autoFocus = false,
+  extra,
 }: AddFormProps) {
   const [state, formAction] = useActionState<ActionState, FormData>(
     catchFailures(action, (formData) => ({
@@ -73,6 +76,7 @@ export function AddForm({
           {submitLabel}
         </SubmitButton>
       </div>
+      {extra}
       <FieldError id={errorId} message={state.error} />
     </form>
   );

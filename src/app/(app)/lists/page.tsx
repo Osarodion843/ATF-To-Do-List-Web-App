@@ -1,17 +1,26 @@
 import type { Metadata } from "next";
-import { ListCard } from "@/components/ListCard";
 import { AddForm } from "@/components/AddForm";
+import { DueSoonPanel } from "@/components/DueSoonPanel";
+import { ListCard } from "@/components/ListCard";
 import { createList } from "@/lib/actions/lists";
+import { getDueSoon } from "@/lib/items";
 import { getListSummaries } from "@/lib/lists";
+import { requestTime } from "@/lib/request-time";
 
 export const metadata: Metadata = { title: "Your lists" };
 
 export default async function ListsPage() {
-  const lists = await getListSummaries();
+  const now = requestTime();
+  const [lists, dueSoon] = await Promise.all([
+    getListSummaries(),
+    getDueSoon(now),
+  ]);
 
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold">Your lists</h1>
+
+      <DueSoonPanel items={dueSoon} now={now} />
 
       <section className="rounded-xl border border-line bg-surface p-4">
         <AddForm
