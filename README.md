@@ -1,5 +1,7 @@
 # To-Do
 
+[![CI](https://github.com/Osarodion843/ATF-To-Do-List-Web-App/actions/workflows/ci.yml/badge.svg)](https://github.com/Osarodion843/ATF-To-Do-List-Web-App/actions/workflows/ci.yml)
+
 A small, secure to-do list app with user accounts. Built by **Phantom Builders** for the ATF team warm-up exercise.
 
 **Live app:** https://atf-to-do-list-web-app.vercel.app
