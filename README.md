@@ -82,11 +82,16 @@ You need Node.js 22.18 or newer (developed on Node 24; the app itself runs on 20
 
 ### Environment variables
 
-| Name                                   | Required                              | Purpose                                                                                          |
-| -------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `NEXT_PUBLIC_SUPABASE_URL`             | Yes                                   | Supabase project URL                                                                             |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes                                   | Publishable (public) key. Safe in the browser because Row Level Security protects the data       |
-| `SUPABASE_SERVICE_ROLE_KEY`            | For `test:rls` and `test:e2e` cleanup | Secret key that bypasses RLS. Server-side only; never prefix it with `NEXT_PUBLIC_` or commit it |
+| Name                                   | Required                                         | Purpose                                                                                          |
+| -------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Yes                                              | Supabase project URL                                                                             |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes                                              | Publishable (public) key. Safe in the browser because Row Level Security protects the data       |
+| `SUPABASE_SERVICE_ROLE_KEY`            | For reminders, `test:rls` and `test:e2e` cleanup | Secret key that bypasses RLS. Server-side only; never prefix it with `NEXT_PUBLIC_` or commit it |
+| `CRON_SECRET`                          | For reminders                                    | Shared secret the scheduled job sends to the reminders endpoint                                  |
+| `RESEND_API_KEY`                       | For reminders                                    | Resend API key used to send reminder emails                                                      |
+| `EMAIL_FROM`                           | No                                               | Sender address; defaults to Resend's test sender `onboarding@resend.dev`                         |
+| `REMINDER_LEAD_HOURS`                  | No                                               | Hours before the due time to remind, 1 to 48 (default 3)                                         |
+| `REMINDER_TIME_ZONE`                   | No                                               | Time zone for due times in emails (default `Africa/Lagos`)                                       |
 
 ## Scripts and tests
 
@@ -96,7 +101,7 @@ You need Node.js 22.18 or newer (developed on Node 24; the app itself runs on 20
 | `npm run build` / `npm start` | Production build and server                                          |
 | `npm run lint`                | ESLint                                                               |
 | `npm run typecheck`           | Generate route types and run `tsc --noEmit`                          |
-| `npm test`                    | Unit tests (Vitest) for the validation schemas                       |
+| `npm test`                    | Unit tests (Vitest): validation, filter and reminder logic           |
 | `npm run test:rls`            | Two-user isolation test against the Supabase project in `.env.local` |
 | `npm run test:e2e`            | Browser tests (Playwright) at desktop and phone sizes                |
 | `npm run check:contrast`      | WCAG AA contrast check of both colour themes                         |
@@ -106,18 +111,35 @@ You need Node.js 22.18 or newer (developed on Node 24; the app itself runs on 20
 
 `npm run test:e2e` builds the app, starts it on port 3100 and drives a real browser through the main flow: a signed-out visitor is redirected to login; a new user signs up, creates a list, adds two items, ticks one, refreshes, checks the open count on both pages, logs out, presses Back without seeing list data, is redirected, and logs back in to find the data intact; a wrong password shows "Incorrect email or password". It runs once at desktop size and once at phone size, then deletes the accounts it created. Install the browser once with `npx playwright install chromium`. To run the same tests against a deployed site, set `E2E_BASE_URL` (in PowerShell: `$env:E2E_BASE_URL="https://atf-to-do-list-web-app.vercel.app"; npm run test:e2e`).
 
+## Email reminders
+
+A scheduled job emails each user once, a few hours before their open items are due (teammate suggestion, PRD 7.3).
+
+- [`.github/workflows/reminders.yml`](.github/workflows/reminders.yml) runs every 15 minutes and calls `POST /api/cron/reminders` with the `CRON_SECRET`.
+- The endpoint finds open items with a due date between 24 hours ago and `REMINDER_LEAD_HOURS` from now that have not been reminded yet, groups them per user, and sends **one email per user** listing their items, lists and due times.
+- After a successful send, `reminder_sent_at` is set on exactly those items, so they are never reminded twice; a Resend idempotency key also guards against a retried run. If sending fails, the items stay unmarked and the next run retries them.
+- Done items never trigger a reminder. Changing or clearing a due date resets the item's reminder (database trigger).
+- The logic in [`src/lib/reminders.ts`](src/lib/reminders.ts) is unit-tested with a fake clock and fake services.
+
+**Honest limits**
+
+- GitHub may start scheduled runs several minutes late, so reminders are approximate (minutes, not seconds).
+- Emails are sent through Resend from its shared test sender. Until a sending domain is verified, **Resend only delivers to the email address of the Resend account owner**; other users' reminders fail and are retried. The in-app **Due soon** panel works for everyone regardless.
+- Only items with a due date get reminders.
+
 ## Security notes
 
 - Passwords are hashed by Supabase Auth and never touch the app's own code or tables.
-- No secrets are committed: only `.env.example` with placeholders is in git. The service-role key is only used by the test script and is never imported into browser code.
+- No secrets are committed: only `.env.example` with placeholders is in git. The service-role key is only used server-side, by the reminders job and the test scripts, and is never imported into browser code (`src/lib/supabase/admin.ts` is marked `server-only`).
+- The reminders endpoint only accepts `POST` with `Authorization: Bearer <CRON_SECRET>`, compared in constant time; anything else gets `401`. It returns counts only, never personal data. Item text in emails is HTML-escaped.
 - Row Level Security enforces isolation in the database itself, so it holds even for requests that bypass the UI.
 - Every Server Action re-verifies the session and validates input on the server.
 - All traffic is HTTPS. Responses carry security headers: `frame-ancestors 'none'` and `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, a strict referrer policy, a permissions policy, and HSTS. There is no script-source Content Security Policy, because Next.js inline scripts would need per-request nonces. The app's own inline scripts are the fixed theme snippet (`src/lib/theme.ts`) and a date formatter (`src/components/LocalDateTime.tsx`) that rewrites a due date into local time before first paint; every value it embeds is JSON-encoded, and none is free text typed by a user.
 
 ## Known issues and limits
 
-- The free Supabase plan can pause a project after a period of inactivity. A scheduled keep-alive is planned before submission.
-- There is no password reset by email: email sending is not configured for this exercise.
+- The free Supabase plan can pause a project after a period of inactivity. The reminders job touches the database every 15 minutes, which keeps it active.
+- There is no password reset by email, and email confirmation is off: only reminder emails are sent.
 - Email confirmation is off by design, so that a new user can start immediately, as the brief requires.
 
 ## Deliberately left out
