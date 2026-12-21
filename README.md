@@ -8,6 +8,16 @@ A small, secure to-do list app with user accounts. Built by **Phantom Builders**
 
 Sign up with any email and a password of at least 8 characters, create a list, add items and tick them off. Your lists are private to your account and saved on the server, so they appear on any device you log in from.
 
+### Test account
+
+For judging, as requested by ATF. You can also simply sign up with your own email.
+
+| Email                             | Password   |
+| --------------------------------- | ---------- |
+| `info@africantechnologyforum.org` | `danmanji` |
+
+This is a shared demo account: anyone with these details can see and change its lists.
+
 ## Features
 
 Everything below works on the live URL.
@@ -155,7 +165,7 @@ A scheduled job emails each user once, a few hours before their open items are d
 ## Security notes
 
 - Passwords are hashed by Supabase Auth and never touch the app's own code or tables.
-- No secrets are committed: only `.env.example` with placeholders is in git. The service-role key is only used server-side, by the reminders job and the test scripts, and is never imported into browser code (`src/lib/supabase/admin.ts` is marked `server-only`).
+- No secrets are committed: only `.env.example` with placeholders is in git. The only credentials in the repo are those of the shared [test account](#test-account), published on purpose for judging. The service-role key is only used server-side, by the reminders job and the test scripts, and is never imported into browser code (`src/lib/supabase/admin.ts` is marked `server-only`).
 - The reminders endpoint only accepts `POST` with `Authorization: Bearer <CRON_SECRET>`, compared in constant time; anything else gets `401`. It returns counts only, never personal data. Item text in emails is HTML-escaped.
 - Row Level Security enforces isolation in the database itself, so it holds even for requests that bypass the UI.
 - Every Server Action re-verifies the session and validates input on the server.
