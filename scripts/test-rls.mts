@@ -214,9 +214,53 @@ async function run(a: TestUser, b: TestUser) {
     !ownCount.error && ownCount.data.open_count === 1,
   );
 
+  console.log("\nDevice notification subscriptions");
+  const deviceA = {
+    endpoint: `https://push.example.test/${randomUUID()}`,
+    p256dh: "key-a",
+    auth: "auth-a",
+  };
+  const ownDevice = await a.client.from("push_subscriptions").insert(deviceA);
+  check(
+    "A can register A's own device",
+    ownDevice.error === null,
+    ownDevice.error?.code,
+  );
+  const devices = await b.client.from("push_subscriptions").select("endpoint");
+  check(
+    "B cannot see A's devices",
+    !devices.error &&
+      devices.data.every((d) => d.endpoint !== deviceA.endpoint),
+  );
+  const unsubscribe = await b.client
+    .from("push_subscriptions")
+    .delete()
+    .eq("endpoint", deviceA.endpoint)
+    .select();
+  check(
+    "B cannot remove A's device",
+    !unsubscribe.error && unsubscribe.data.length === 0,
+  );
+  const fakeDevice = await b.client.from("push_subscriptions").insert({
+    endpoint: `https://push.example.test/${randomUUID()}`,
+    p256dh: "key-b",
+    auth: "auth-b",
+    user_id: a.id,
+  });
+  check(
+    "B cannot register a device for A",
+    fakeDevice.error?.code === RLS_VIOLATION,
+    fakeDevice.error?.code,
+  );
+
   console.log("\nSigned-out (anonymous) requests");
   const anon = createClient(url, publishableKey, noSession);
-  for (const table of ["lists", "items", "list_summaries"]) {
+  for (const table of [
+    "lists",
+    "items",
+    "list_summaries",
+    "push_subscriptions",
+  ]) {
     const res = await anon.from(table).select("id");
     check(
       `Signed-out read of ${table} is refused`,
