@@ -22,7 +22,7 @@ This is a shared demo account: anyone with these details can see and change its 
 
 Everything below works on the live URL.
 
-- **Accounts:** sign up, log in and log out with email and password. The session survives refreshes and reopening the browser. Errors are specific ("Incorrect email or password", "An account with this email already exists") and never reveal which credential was wrong.
+- **Accounts:** sign up, log in and log out with email and password. The session survives refreshes and reopening the browser. Errors are specific ("Incorrect email or password", "An account with this email already exists") and never reveal which credential was wrong. A show/hide button on the password field lets you check a long password for typos before submitting; it hides the password again on submit.
 - **Protected pages:** signed-out visitors are sent to the login page. After logging out, the Back button shows no list data.
 - **Lists:** create, rename in place, and delete after a confirmation that names the list. You only ever see your own lists, newest first, each with its "N open" count.
 - **Items:** add (Enter submits), edit in place, tick and untick, and delete. Done items are struck through, dimmed and grouped under their own "Done" heading, so the state is never shown by colour alone. Ticks appear instantly and roll back with a message if the server rejects them.
@@ -137,6 +137,7 @@ You need Node.js 22.18 or newer (developed on Node 24; the app itself runs on 20
 - **The main flow:** a signed-out visitor is redirected to login; a new user signs up, creates a list, adds two items, ticks one, refreshes, checks the open count on both pages, logs out, presses Back without seeing list data, is redirected, and logs back in to find the data intact; a wrong password shows "Incorrect email or password".
 - **Filter and clear completed:** the All / Open / Done filter, the URL, refresh, and clearing only done items.
 - **Dark mode:** following the system setting, the toggle, and the choice surviving a reload.
+- **Password field:** showing and hiding the password, by mouse and keyboard, and hiding it again on submit.
 - **Due dates:** shown in local time (the browser runs in Tokyo time to prove it), overdue marking, the Due soon panel, and clearing a due date.
 
 Each test runs at desktop and phone size, and the accounts it creates are deleted at the end. Install the browser once with `npx playwright install chromium`. To run the same tests against a deployed site, set `E2E_BASE_URL` (in PowerShell: `$env:E2E_BASE_URL="https://atf-to-do-list-web-app.vercel.app"; npm run test:e2e`).

@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { catchFailures, FAILURE_MESSAGE } from "@/lib/action-failures";
 import { logIn, signUp, type AuthFormState } from "@/lib/actions/auth";
 import { FieldError } from "./FieldError";
+import { PasswordInput } from "./PasswordInput";
 import { SubmitButton } from "./SubmitButton";
 
 const MODES = {
@@ -78,20 +79,18 @@ export function AuthForm({ mode }: { mode: keyof typeof MODES }) {
         <label htmlFor="password" className="label">
           Password
         </label>
-        <input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           autoComplete={config.passwordAutoComplete}
-          aria-invalid={passwordError ? true : undefined}
-          aria-describedby={
+          invalid={Boolean(passwordError)}
+          describedBy={
             passwordError
               ? "password-error"
               : mode === "signup"
                 ? "password-hint"
                 : undefined
           }
-          className="input"
         />
         {mode === "signup" && !passwordError && (
           <p id="password-hint" className="text-sm text-muted">

@@ -52,7 +52,7 @@ test("sign up, make a list, tick an item, log out and back in", async ({
 
   // Log back in: the data is still there.
   await page.getByLabel("Email").fill(user.email);
-  await page.getByLabel("Password").fill(user.password);
+  await page.getByLabel("Password", { exact: true }).fill(user.password);
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/lists$/, { timeout: AUTH_TIMEOUT });
   await expect(
@@ -65,7 +65,9 @@ test("wrong password shows a message that does not reveal which field was wrong"
 }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill(newTestUser().email);
-  await page.getByLabel("Password").fill("definitely-not-right");
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("definitely-not-right");
   await page.getByRole("button", { name: "Log in" }).click();
   // Scoped to the form: Next.js adds its own role="alert" route announcer.
   await expect(page.locator("form").getByRole("alert")).toHaveText(

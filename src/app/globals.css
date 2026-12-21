@@ -80,6 +80,11 @@
   .input[aria-invalid="true"] {
     @apply border-danger;
   }
+  /* Edge's built-in reveal button would duplicate our show/hide toggle. */
+  .input::-ms-reveal,
+  .input::-ms-clear {
+    display: none;
+  }
   .btn {
     @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60;
   }
