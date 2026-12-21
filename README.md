@@ -49,6 +49,7 @@ src/
     validation.ts Zod schemas shared by actions and tests
   proxy.ts        session refresh and route protection
 supabase/migrations/0001_init.sql   tables, triggers, RLS policies, view, grants
+supabase/migrations/0002_reminder_job_grants.sql   least-privilege grants for the reminder job
 scripts/test-rls.mts                 two-user isolation test
 ```
 
@@ -65,7 +66,7 @@ You need Node.js 22.18 or newer (developed on Node 24; the app itself runs on 20
    ```
 
 2. **Create a Supabase project** at [supabase.com](https://supabase.com). Then, in its dashboard:
-   - **SQL Editor:** paste the contents of `supabase/migrations/0001_init.sql` and run it.
+   - **SQL Editor:** run `supabase/migrations/0001_init.sql`, then `0002_reminder_job_grants.sql`, in that order.
    - **Authentication → Sign In / Providers:** turn **off** "Confirm email", and in the Email provider set the minimum password length to **8**.
 
 3. **Add your keys.** Copy the example file and fill in the values from **Project Settings → API Keys**:
