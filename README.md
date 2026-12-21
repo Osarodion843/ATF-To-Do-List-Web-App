@@ -18,6 +18,7 @@ Everything below works on the live URL.
 - **Items:** add (Enter submits), edit in place, tick and untick, and delete. Done items are struck through, dimmed and grouped under their own "Done" heading, so the state is never shown by colour alone. Ticks appear instantly and roll back with a message if the server rejects them.
 - **Filter and clear completed:** show All, Open or Done items, with counts. The choice is kept in the URL (`?filter=open`), so it survives a refresh. "Clear completed" deletes a list's done items after a confirmation and is disabled when there are none.
 - **Due dates:** each item can have an optional due date and time, entered and shown in the user's own time zone and stored in UTC. Open items past their due time are marked with a red edge **and** the word "Overdue"; ticking one removes the warning. A **Due soon** panel at the top of the lists page shows open items due in the next 24 hours plus any that are overdue, each linking to its list.
+- **Email reminders:** a few hours before an open item is due, its owner gets one email listing what is due, sent by a scheduled job. See [Email reminders](#email-reminders) for how it works and its limits on the free email plan.
 - **Dark mode:** follows the device's light or dark setting by default, including live changes. A toggle in the header switches theme and is remembered on that device. A small script in `<head>` applies the theme before the first paint, so there is no flash of the wrong colours. Both themes meet WCAG AA contrast (`npm run check:contrast`).
 - **Designed states:** empty states that say what to do next, loading skeletons, a "Try again" error page, inline messages when the connection drops, and a not-found page for lists that do not exist or belong to someone else.
 - **Responsive and accessible:** usable from 360 px wide with no sideways scrolling and touch targets of at least 44 px. Every input has a label, focus is always visible, the delete dialog keeps focus inside it and closes on Escape, and a "Skip to content" link leads past the header.
@@ -42,17 +43,25 @@ Everything below works on the live URL.
 
 ```
 src/
-  app/            routes: (auth)/login, (auth)/signup, (app)/lists, (app)/lists/[id], api/health
-  components/     UI components (forms, list and item rows, dialog, error and loading states)
+  app/              routes: (auth)/login, (auth)/signup, (app)/lists, (app)/lists/[id],
+                    api/health, api/cron/reminders
+  components/       UI components (forms, list and item rows, dialog, theme toggle,
+                    due dates, error and loading states)
   lib/
-    actions/      Server Actions: auth, lists, items
-    supabase/     browser, server, proxy and service-role clients
-    auth.ts       current-user helper (per-request, verified)
-    validation.ts Zod schemas shared by actions and tests
-  proxy.ts        session refresh and route protection
-supabase/migrations/0001_init.sql   tables, triggers, RLS policies, view, grants
-supabase/migrations/0002_reminder_job_grants.sql   least-privilege grants for the reminder job
-scripts/test-rls.mts                 two-user isolation test
+    actions/        Server Actions: auth, lists, items
+    supabase/       browser, server, proxy and service-role clients
+    auth.ts         current-user helper (per-request, verified)
+    validation.ts   Zod schemas shared by actions and tests
+    due-dates.ts    local-time display and UTC conversion for due dates
+    reminders.ts    reminder job logic (pure, unit-tested)
+    email.ts        Resend wrapper
+    theme.ts        theme choice and the pre-paint theme script
+  proxy.ts          session refresh and route protection
+supabase/migrations/  0001_init.sql (schema, RLS, view, grants),
+                      0002_reminder_job_grants.sql (least privilege for the job)
+scripts/            test-rls.mts (isolation test), check-contrast.mjs (WCAG check)
+tests/e2e/          Playwright browser tests
+.github/workflows/  ci.yml (checks on every push), reminders.yml (every 15 minutes)
 ```
 
 ## Run it locally
@@ -112,7 +121,16 @@ You need Node.js 22.18 or newer (developed on Node 24; the app itself runs on 20
 
 `npm run test:rls` creates two throwaway users, then checks that user B cannot read, rename, edit, tick, delete, add to, move items into, or take ownership of user A's data, and that signed-out requests get nothing. It deletes both users and their data when it finishes, even if a check fails, and exits with code 1 if any check fails. It needs `SUPABASE_SERVICE_ROLE_KEY` to create and delete the users.
 
-`npm run test:e2e` builds the app, starts it on port 3100 and drives a real browser through the main flow: a signed-out visitor is redirected to login; a new user signs up, creates a list, adds two items, ticks one, refreshes, checks the open count on both pages, logs out, presses Back without seeing list data, is redirected, and logs back in to find the data intact; a wrong password shows "Incorrect email or password". It runs once at desktop size and once at phone size, then deletes the accounts it created. Install the browser once with `npx playwright install chromium`. To run the same tests against a deployed site, set `E2E_BASE_URL` (in PowerShell: `$env:E2E_BASE_URL="https://atf-to-do-list-web-app.vercel.app"; npm run test:e2e`).
+`npm run test:e2e` builds the app, starts it on port 3100 and drives a real browser through:
+
+- **The main flow:** a signed-out visitor is redirected to login; a new user signs up, creates a list, adds two items, ticks one, refreshes, checks the open count on both pages, logs out, presses Back without seeing list data, is redirected, and logs back in to find the data intact; a wrong password shows "Incorrect email or password".
+- **Filter and clear completed:** the All / Open / Done filter, the URL, refresh, and clearing only done items.
+- **Dark mode:** following the system setting, the toggle, and the choice surviving a reload.
+- **Due dates:** shown in local time (the browser runs in Tokyo time to prove it), overdue marking, the Due soon panel, and clearing a due date.
+
+Each test runs at desktop and phone size, and the accounts it creates are deleted at the end. Install the browser once with `npx playwright install chromium`. To run the same tests against a deployed site, set `E2E_BASE_URL` (in PowerShell: `$env:E2E_BASE_URL="https://atf-to-do-list-web-app.vercel.app"; npm run test:e2e`).
+
+**Continuous integration:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs lint, formatting, type checking, unit tests, the contrast check and a production build on every push and pull request. The isolation and browser tests need a real Supabase project and its secret key, so they are run locally (both also pass against the live site).
 
 ## Email reminders
 
@@ -142,8 +160,9 @@ A scheduled job emails each user once, a few hours before their open items are d
 ## Known issues and limits
 
 - The free Supabase plan can pause a project after a period of inactivity. The reminders job touches the database every 15 minutes, which keeps it active.
-- There is no password reset by email, and email confirmation is off: only reminder emails are sent.
+- There is no password reset by email.
 - Email confirmation is off by design, so that a new user can start immediately, as the brief requires.
+- Reminder emails only reach the Resend account owner until a sending domain is verified (see [Email reminders](#email-reminders)).
 
 ## Deliberately left out
 
