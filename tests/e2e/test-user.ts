@@ -44,3 +44,18 @@ export async function addItems(page: Page, texts: string[]) {
     await expect(page.getByRole("checkbox", { name: text })).toBeVisible();
   }
 }
+
+/**
+ * Runs an action that triggers a Server Action and waits for the server to
+ * answer. The UI updates instantly (optimistically), so a test that reloads
+ * straight away could otherwise cancel the save in flight.
+ */
+export async function untilSaved(page: Page, action: () => Promise<void>) {
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.request().headers()["next-action"] !== undefined,
+  );
+  await action();
+  await saved;
+}

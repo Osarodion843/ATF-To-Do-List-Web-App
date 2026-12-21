@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addItems, createAndOpenList, signUp } from "./test-user";
+import { addItems, createAndOpenList, signUp, untilSaved } from "./test-user";
 
 test("filter by All / Open / Done and clear completed items", async ({
   page,
@@ -12,8 +12,13 @@ test("filter by All / Open / Done and clear completed items", async ({
   const clear = page.getByRole("button", { name: /Clear completed/ });
   await expect(clear).toBeDisabled();
 
-  await page.getByRole("checkbox", { name: "Laundry" }).check();
-  await page.getByRole("checkbox", { name: "Dishes" }).check();
+  // Wait for each save, since the page is reloaded further down.
+  await untilSaved(page, () =>
+    page.getByRole("checkbox", { name: "Laundry" }).check(),
+  );
+  await untilSaved(page, () =>
+    page.getByRole("checkbox", { name: "Dishes" }).check(),
+  );
   await expect(page.getByText("1 open")).toBeVisible();
 
   const tabs = page.getByRole("navigation", { name: "Show items" });

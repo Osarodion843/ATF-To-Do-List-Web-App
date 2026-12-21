@@ -5,6 +5,7 @@ import {
   createAndOpenList,
   newTestUser,
   signUp,
+  untilSaved,
 } from "./test-user";
 
 test("a signed-out visitor is sent to the login page", async ({ page }) => {
@@ -26,12 +27,14 @@ test("sign up, make a list, tick an item, log out and back in", async ({
   await expect(page.getByText("2 open")).toBeVisible();
 
   // Tick one: it moves to "Done" and the count drops.
-  await page.getByRole("checkbox", { name: "Milk" }).check();
+  await untilSaved(page, () =>
+    page.getByRole("checkbox", { name: "Milk" }).check(),
+  );
   const done = page.getByRole("region", { name: /Done/ });
   await expect(done.getByRole("checkbox", { name: "Milk" })).toBeChecked();
   await expect(page.getByText("1 open")).toBeVisible();
 
-  // The change is saved on the server.
+  // The change is saved on the server (the save above has been confirmed).
   await page.reload();
   await expect(done.getByRole("checkbox", { name: "Milk" })).toBeChecked();
   await expect(page.getByText("1 open")).toBeVisible();
