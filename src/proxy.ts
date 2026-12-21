@@ -37,6 +37,6 @@ function redirectTo(path: string, request: NextRequest, from: NextResponse) {
 export const config = {
   // Every page, but not API routes, Next.js internals or static files.
   matcher: [
-    "/((?!api/|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!api/|_next/static|_next/image|favicon.ico|sw\\.js$|manifest\\.webmanifest$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

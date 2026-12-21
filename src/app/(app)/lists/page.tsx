@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AddForm } from "@/components/AddForm";
 import { DueSoonPanel } from "@/components/DueSoonPanel";
 import { ListCard } from "@/components/ListCard";
+import { NotificationsCard } from "@/components/NotificationsCard";
 import { createList } from "@/lib/actions/lists";
 import { getDueSoon } from "@/lib/items";
 import { getListSummaries } from "@/lib/lists";
@@ -50,6 +51,8 @@ export default async function ListsPage() {
           ))}
         </ul>
       )}
+
+      <NotificationsCard />
     </div>
   );
 }

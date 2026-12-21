@@ -117,6 +117,52 @@ export function buildReminderEmail(
   return { subject, text, html };
 }
 
+/** A browser push subscription to notify. */
+export type PushTarget = { endpoint: string; p256dh: string; auth: string };
+
+export type ReminderPush = {
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
+};
+
+/** One short notification per user, opening the list when tapped. */
+export function buildReminderPush(
+  items: ReminderItem[],
+  options: { now: number; timeZone: string },
+): ReminderPush {
+  const formatter = new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: options.timeZone,
+  });
+  const listIds = new Set(items.map((item) => item.list_id));
+  const url = listIds.size === 1 ? `/lists/${items[0].list_id}` : "/lists";
+  const tag = `reminder-${idempotencyKey(items[0].user_id, items).slice(0, 16)}`;
+
+  if (items.length === 1) {
+    const [item] = items;
+    const due = formatter.format(new Date(item.due_at));
+    const overdue = Date.parse(item.due_at) < options.now;
+    return {
+      title: overdue ? "Overdue" : "Due soon",
+      body: `${item.text.slice(0, 120)} (${item.list_name}): ${overdue ? "was due" : "due"} ${due}`,
+      url,
+      tag,
+    };
+  }
+  const names = items.slice(0, 2).map((item) => item.text.slice(0, 40));
+  const more = items.length > 2 ? ` and ${items.length - 2} more` : "";
+  return {
+    title: `${items.length} items due soon`,
+    body: `${names.join(", ")}${more}`,
+    url,
+    tag,
+  };
+}
+
 /** What the job needs from the outside world. */
 export type ReminderServices = {
   findDue(window: { from: string; to: string }): Promise<ReminderItem[]>;
@@ -124,15 +170,26 @@ export type ReminderServices = {
   send(
     email: ReminderEmail & { to: string; idempotencyKey: string },
   ): Promise<void>;
+  devicesFor(userId: string): Promise<PushTarget[]>;
+  /** "gone" when the browser has revoked the subscription. Throws on other failures. */
+  push(
+    target: PushTarget,
+    notification: ReminderPush,
+  ): Promise<"delivered" | "gone">;
+  removeDevice(endpoint: string): Promise<void>;
   markSent(itemIds: string[], sentAt: string): Promise<void>;
 };
 
 export type ReminderSummary = {
   items: number;
   users: number;
+  /** Users reached by email, a device notification, or both. */
   sent: number;
-  /** Addresses that can never receive mail (reserved test domains). */
+  /** Device notifications delivered. */
+  pushed: number;
+  /** Users with no way to be reached (test address and no devices). */
   skipped: number;
+  /** Users for whom every attempt failed; retried on the next run. */
   failed: number;
 };
 
@@ -149,10 +206,18 @@ export function isDeliverable(email: string): boolean {
   );
 }
 
+function logFailure(channel: string, error: unknown) {
+  console.error(
+    `Reminder ${channel} failed:`,
+    error instanceof Error ? error.message : error,
+  );
+}
+
 /**
- * Sends one email per user for their open, unreminded items in the window,
- * then marks exactly those items as reminded. A failed send leaves its items
- * unmarked so the next run retries them, and does not stop other users.
+ * For each user with open, unreminded items in the window: one email, plus a
+ * notification on each of their devices. If either reaches them, the items
+ * are marked as reminded and never sent again. If every attempt fails they
+ * stay unmarked, so the next run retries. Revoked devices are removed.
  */
 export async function runReminders(
   services: ReminderServices,
@@ -166,35 +231,66 @@ export async function runReminders(
     items: due.length,
     users: groups.size,
     sent: 0,
+    pushed: 0,
     skipped: 0,
     failed: 0,
   };
+  const sentAt = new Date(options.now).toISOString();
 
   for (const [userId, items] of groups) {
+    let attempts = 0;
+    let reached = false;
+
     try {
       const to = await services.emailFor(userId);
-      if (!to) throw new Error("User has no email address.");
-      const sentAt = new Date(options.now).toISOString();
-      const itemIds = items.map((item) => item.id);
-      if (!isDeliverable(to)) {
-        // Nothing can ever be delivered; mark them so they are not retried.
-        await services.markSent(itemIds, sentAt);
-        summary.skipped++;
-        continue;
+      if (to && isDeliverable(to)) {
+        attempts++;
+        await services.send({
+          ...buildReminderEmail(items, options),
+          to,
+          idempotencyKey: idempotencyKey(userId, items),
+        });
+        reached = true;
       }
-      await services.send({
-        ...buildReminderEmail(items, options),
-        to,
-        idempotencyKey: idempotencyKey(userId, items),
-      });
-      await services.markSent(itemIds, sentAt);
-      summary.sent++;
+    } catch (error) {
+      logFailure("email", error);
+    }
+
+    try {
+      const notification = buildReminderPush(items, options);
+      for (const device of await services.devicesFor(userId)) {
+        attempts++;
+        try {
+          const result = await services.push(device, notification);
+          if (result === "gone") {
+            await services.removeDevice(device.endpoint);
+          } else {
+            summary.pushed++;
+            reached = true;
+          }
+        } catch (error) {
+          logFailure("notification", error);
+        }
+      }
+    } catch (error) {
+      logFailure("device lookup", error);
+    }
+
+    try {
+      if (reached || attempts === 0) {
+        // Reached, or there is no way to reach them: don't retry either way.
+        await services.markSent(
+          items.map((item) => item.id),
+          sentAt,
+        );
+        if (reached) summary.sent++;
+        else summary.skipped++;
+      } else {
+        summary.failed++;
+      }
     } catch (error) {
       summary.failed++;
-      console.error(
-        "Reminder email failed:",
-        error instanceof Error ? error.message : error,
-      );
+      logFailure("bookkeeping", error);
     }
   }
   return summary;

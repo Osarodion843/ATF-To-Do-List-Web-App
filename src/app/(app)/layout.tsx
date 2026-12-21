@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { logOut } from "@/lib/actions/auth";
-import { SubmitButton } from "@/components/SubmitButton";
+import { LogOutButton } from "@/components/LogOutButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
@@ -32,11 +31,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
               {user.email}
             </span>
             <ThemeToggle />
-            <form action={logOut}>
-              <SubmitButton variant="secondary" pendingLabel="Logging out…">
-                Log out
-              </SubmitButton>
-            </form>
+            <LogOutButton />
           </div>
         </div>
       </header>

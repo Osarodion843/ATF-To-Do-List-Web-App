@@ -5,6 +5,8 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: "To-Do", template: "%s · To-Do" },
   description: "Simple, private to-do lists.",
+  icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "To-Do", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

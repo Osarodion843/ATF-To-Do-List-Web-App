@@ -28,7 +28,7 @@ Everything below works on the live URL.
 - **Items:** add (Enter submits), edit in place, tick and untick, and delete. Done items are struck through, dimmed and grouped under their own "Done" heading, so the state is never shown by colour alone. Ticks appear instantly and roll back with a message if the server rejects them.
 - **Filter and clear completed:** show All, Open or Done items, with counts. The choice is kept in the URL (`?filter=open`), so it survives a refresh. "Clear completed" deletes a list's done items after a confirmation and is disabled when there are none.
 - **Due dates:** each item can have an optional due date and time, entered and shown in the user's own time zone and stored in UTC. Open items past their due time are marked with a red edge **and** the word "Overdue"; ticking one removes the warning. A **Due soon** panel at the top of the lists page shows open items due in the next 24 hours plus any that are overdue, each linking to its list.
-- **Email reminders:** a few hours before an open item is due, its owner gets one email listing what is due, sent by a scheduled job. See [Email reminders](#email-reminders).
+- **Reminders:** a few hours before an open item is due, its owner gets one email listing what is due and, if they turned it on, a notification on each of their devices. See [Reminders](#reminders).
 - **Dark mode:** follows the device's light or dark setting by default, including live changes. A toggle in the header switches theme and is remembered on that device. A small script in `<head>` applies the theme before the first paint, so there is no flash of the wrong colours. Both themes meet WCAG AA contrast (`npm run check:contrast`).
 - **Designed states:** empty states that say what to do next, loading skeletons, a "Try again" error page, inline messages when the connection drops, and a not-found page for lists that do not exist or belong to someone else.
 - **Responsive and accessible:** usable from 360 px wide with no sideways scrolling and touch targets of at least 44 px. Every input has a label, focus is always visible, the delete dialog keeps focus inside it and closes on Escape, and a "Skip to content" link leads past the header.
@@ -68,7 +68,8 @@ src/
     theme.ts        theme choice and the pre-paint theme script
   proxy.ts          session refresh and route protection
 supabase/migrations/  0001_init.sql (schema, RLS, view, grants),
-                      0002_reminder_job_grants.sql (least privilege for the job)
+                      0002_reminder_job_grants.sql (least privilege for the job),
+                      0003_push_subscriptions.sql (device notifications, with RLS)
 scripts/            test-rls.mts (isolation test), check-contrast.mjs (WCAG check)
 tests/e2e/          Playwright browser tests
 .github/workflows/  ci.yml (checks on every push), reminders.yml (every 15 minutes)
@@ -87,7 +88,7 @@ You need Node.js 22.18 or newer (developed on Node 24; the app itself runs on 20
    ```
 
 2. **Create a Supabase project** at [supabase.com](https://supabase.com). Then, in its dashboard:
-   - **SQL Editor:** run `supabase/migrations/0001_init.sql`, then `0002_reminder_job_grants.sql`, in that order.
+   - **SQL Editor:** run the files in `supabase/migrations/` in order: `0001_init.sql`, `0002_reminder_job_grants.sql`, `0003_push_subscriptions.sql`.
    - **Authentication → Sign In / Providers:** turn **off** "Confirm email", and in the Email provider set the minimum password length to **8**.
 
 3. **Add your keys.** Copy the example file and fill in the values from **Project Settings → API Keys**:
@@ -104,17 +105,18 @@ You need Node.js 22.18 or newer (developed on Node 24; the app itself runs on 20
 
 ### Environment variables
 
-| Name                                   | Required                                         | Purpose                                                                                          |
-| -------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `NEXT_PUBLIC_SUPABASE_URL`             | Yes                                              | Supabase project URL                                                                             |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes                                              | Publishable (public) key. Safe in the browser because Row Level Security protects the data       |
-| `SUPABASE_SERVICE_ROLE_KEY`            | For reminders, `test:rls` and `test:e2e` cleanup | Secret key that bypasses RLS. Server-side only; never prefix it with `NEXT_PUBLIC_` or commit it |
-| `CRON_SECRET`                          | For reminders                                    | Shared secret the scheduled job sends to the reminders endpoint                                  |
-| `GMAIL_USER`, `GMAIL_APP_PASSWORD`     | For reminders (preferred)                        | Gmail address and Google app password used to send reminder emails over SMTP                     |
-| `RESEND_API_KEY`                       | Fallback for reminders                           | Used only when the Gmail variables are not set                                                   |
-| `EMAIL_FROM`                           | No                                               | Resend sender address; defaults to Resend's test sender `onboarding@resend.dev`                  |
-| `REMINDER_LEAD_HOURS`                  | No                                               | Hours before the due time to remind, 1 to 48 (default 3)                                         |
-| `REMINDER_TIME_ZONE`                   | No                                               | Time zone for due times in emails (default `Africa/Lagos`)                                       |
+| Name                                                | Required                                         | Purpose                                                                                          |
+| --------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `NEXT_PUBLIC_SUPABASE_URL`                          | Yes                                              | Supabase project URL                                                                             |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`              | Yes                                              | Publishable (public) key. Safe in the browser because Row Level Security protects the data       |
+| `SUPABASE_SERVICE_ROLE_KEY`                         | For reminders, `test:rls` and `test:e2e` cleanup | Secret key that bypasses RLS. Server-side only; never prefix it with `NEXT_PUBLIC_` or commit it |
+| `CRON_SECRET`                                       | For reminders                                    | Shared secret the scheduled job sends to the reminders endpoint                                  |
+| `GMAIL_USER`, `GMAIL_APP_PASSWORD`                  | For reminders (preferred)                        | Gmail address and Google app password used to send reminder emails over SMTP                     |
+| `RESEND_API_KEY`                                    | Fallback for reminders                           | Used only when the Gmail variables are not set                                                   |
+| `EMAIL_FROM`                                        | No                                               | Resend sender address; defaults to Resend's test sender `onboarding@resend.dev`                  |
+| `REMINDER_LEAD_HOURS`                               | No                                               | Hours before the due time to remind, 1 to 48 (default 3)                                         |
+| `REMINDER_TIME_ZONE`                                | No                                               | Time zone for due times in emails (default `Africa/Lagos`)                                       |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | For device notifications                         | Web push key pair (`npx web-push generate-vapid-keys`); the private key is server-only           |
 
 ## Scripts and tests
 
@@ -138,21 +140,23 @@ You need Node.js 22.18 or newer (developed on Node 24; the app itself runs on 20
 - **Filter and clear completed:** the All / Open / Done filter, the URL, refresh, and clearing only done items.
 - **Dark mode:** following the system setting, the toggle, and the choice surviving a reload.
 - **Password field:** showing and hiding the password, by mouse and keyboard, and hiding it again on submit.
+- **Notifications:** the "Notifications on this device" card in its allowed and blocked states, plus the installable app manifest and an uncached service worker. Real push delivery is checked by hand, since a headless test browser cannot receive pushes.
 - **Due dates:** shown in local time (the browser runs in Tokyo time to prove it), overdue marking, the Due soon panel, and clearing a due date.
 
 Each test runs at desktop and phone size, and the accounts it creates are deleted at the end. Install the browser once with `npx playwright install chromium`. To run the same tests against a deployed site, set `E2E_BASE_URL` (in PowerShell: `$env:E2E_BASE_URL="https://atf-to-do-list-web-app.vercel.app"; npm run test:e2e`).
 
 **Continuous integration:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs lint, formatting, type checking, unit tests, the contrast check and a production build on every push and pull request. The isolation and browser tests need a real Supabase project and its secret key, so they are run locally (both also pass against the live site).
 
-## Email reminders
+## Reminders
 
-A scheduled job emails each user once, a few hours before their open items are due (teammate suggestion, PRD 7.3).
+A scheduled job reminds each user once, a few hours before their open items are due (teammate suggestion, PRD 7.3): by email, and by a notification on any device where they turned notifications on.
 
 - [`.github/workflows/reminders.yml`](.github/workflows/reminders.yml) runs every 15 minutes and calls `POST /api/cron/reminders` with the `CRON_SECRET`.
 - The endpoint finds open items with a due date between 24 hours ago and `REMINDER_LEAD_HOURS` from now that have not been reminded yet, groups them per user, and sends **one email per user** listing their items, lists and due times.
 - Emails are sent through **Gmail** (SMTP with a Google app password), so any user can receive them. Resend is supported as a fallback, behind the same small `sendEmail()` wrapper in [`src/lib/email.ts`](src/lib/email.ts).
 - After a successful send, `reminder_sent_at` is set on exactly those items, so they are never reminded twice, and the workflow never runs two jobs at once. If sending fails, the items stay unmarked and the next run retries them.
 - Addresses on reserved test domains (`example.com`, `.test`, `.invalid` and similar), used by the automated tests, are never emailed.
+- **Device notifications (web push):** the lists page has a "Notifications on this device" card. Turning it on registers a service worker ([`public/sw.js`](public/sw.js)) and stores the browser's push subscription in `push_subscriptions` (Row Level Security: each user only sees and manages their own). The job sends each device a short notification that opens the list when tapped. If either the email or any notification reaches the user, the items count as reminded. Devices whose browser has revoked the subscription are removed. Logging out unsubscribes the device, so a shared device stops showing that account's reminders.
 - Done items never trigger a reminder. Changing or clearing a due date resets the item's reminder (database trigger).
 - The logic in [`src/lib/reminders.ts`](src/lib/reminders.ts) is unit-tested with a fake clock and fake services.
 
@@ -160,7 +164,8 @@ A scheduled job emails each user once, a few hours before their open items are d
 
 - GitHub may start scheduled runs several minutes late, so reminders are approximate (minutes, not seconds).
 - Reminders come from a personal Gmail address, and Gmail caps sending at a few hundred messages a day: fine for this exercise, not for a large user base (that would need a verified sending domain).
-- The in-app **Due soon** panel shows the same information to every user, with or without email.
+- On **iPhone and iPad**, Apple only allows notifications for web apps added to the Home Screen (iOS 16.4 or later): tap Share, then Add to Home Screen, then turn notifications on from the installed app. The card explains this. Android and desktop browsers work directly.
+- The in-app **Due soon** panel shows the same information to every user, with or without email or notifications.
 - Only items with a due date get reminders.
 
 ## Security notes

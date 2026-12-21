@@ -1,15 +1,21 @@
 import "server-only";
 import { sendEmail } from "@/lib/email";
-import type { ReminderItem, ReminderServices } from "@/lib/reminders";
+import { pushConfigured, sendPush, SubscriptionGoneError } from "@/lib/push";
+import type {
+  PushTarget,
+  ReminderItem,
+  ReminderServices,
+} from "@/lib/reminders";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** At most this many items per run; the rest wait for the next run. */
 const BATCH_LIMIT = 500;
 
 /**
- * The real database and email provider for the reminder job. Uses the
- * service-role client because the job acts for every user at once; it only
- * reads due items and writes reminder_sent_at.
+ * The real database, email provider and push service for the reminder job.
+ * Uses the service-role client because the job acts for every user at once;
+ * it only reads due items and devices, writes reminder_sent_at, and removes
+ * devices whose browser has revoked them.
  */
 export function createReminderServices(): ReminderServices {
   const admin = createAdminClient();
@@ -43,6 +49,35 @@ export function createReminderServices(): ReminderServices {
     },
 
     send: sendEmail,
+
+    async devicesFor(userId) {
+      if (!pushConfigured()) return [];
+      const { data, error } = await admin
+        .from("push_subscriptions")
+        .select("endpoint, p256dh, auth")
+        .eq("user_id", userId)
+        .overrideTypes<PushTarget[], { merge: false }>();
+      if (error) throw new Error(`Could not load devices: ${error.message}`);
+      return data;
+    },
+
+    async push(target, notification) {
+      try {
+        await sendPush(target, notification);
+        return "delivered";
+      } catch (error) {
+        if (error instanceof SubscriptionGoneError) return "gone";
+        throw error;
+      }
+    },
+
+    async removeDevice(endpoint) {
+      const { error } = await admin
+        .from("push_subscriptions")
+        .delete()
+        .eq("endpoint", endpoint);
+      if (error) throw new Error(`Could not remove a device: ${error.message}`);
+    },
 
     async markSent(itemIds, sentAt) {
       // Only items still unreminded, in case another run got there first.

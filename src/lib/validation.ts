@@ -54,5 +54,18 @@ export const dueAtSchema = z.union([
   ),
 ]);
 
+const base64Url = /^[A-Za-z0-9_-]+=*$/;
+
+/** A browser push subscription, as PushSubscription.toJSON() produces it. */
+export const pushSubscriptionSchema = z.object({
+  endpoint: z
+    .url({ protocol: /^https$/, error: "Invalid push endpoint" })
+    .max(1000),
+  keys: z.object({
+    p256dh: z.string().min(1).max(200).regex(base64Url),
+    auth: z.string().min(1).max(100).regex(base64Url),
+  }),
+});
+
 export type LogInInput = z.infer<typeof logInSchema>;
 export type SignUpInput = z.infer<typeof signUpSchema>;
