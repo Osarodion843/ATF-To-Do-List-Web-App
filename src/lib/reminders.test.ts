@@ -5,6 +5,7 @@ import {
   escapeHtml,
   groupByUser,
   idempotencyKey,
+  isDeliverable,
   parseLeadHours,
   reminderWindow,
   runReminders,
@@ -43,7 +44,7 @@ function fakeServices(due: ReminderItem[], failFor: string[] = []) {
       lastWindow = window;
       return due;
     },
-    emailFor: async (userId) => `${userId}@mail.test`,
+    emailFor: async (userId) => `${userId}@gmail.com`,
     send: async (email) => {
       if (failFor.some((user) => email.to.startsWith(user))) {
         throw new Error("provider down");
@@ -159,8 +160,14 @@ describe("runReminders", () => {
     ]);
     const summary = await runReminders(fake.services, OPTIONS);
 
-    expect(summary).toEqual({ items: 3, users: 2, sent: 2, failed: 0 });
-    expect(fake.sent.map((e) => e.to)).toEqual(["a@mail.test", "b@mail.test"]);
+    expect(summary).toEqual({
+      items: 3,
+      users: 2,
+      sent: 2,
+      skipped: 0,
+      failed: 0,
+    });
+    expect(fake.sent.map((e) => e.to)).toEqual(["a@gmail.com", "b@gmail.com"]);
     expect(fake.marked).toEqual([["1", "2"], ["3"]]);
     expect(fake.window()).toEqual(reminderWindow(NOW, 3));
   });
@@ -173,7 +180,13 @@ describe("runReminders", () => {
     );
     const summary = await runReminders(fake.services, OPTIONS);
 
-    expect(summary).toEqual({ items: 2, users: 2, sent: 1, failed: 1 });
+    expect(summary).toEqual({
+      items: 2,
+      users: 2,
+      sent: 1,
+      skipped: 0,
+      failed: 1,
+    });
     expect(fake.marked).toEqual([["2"]]);
   });
 
@@ -183,8 +196,46 @@ describe("runReminders", () => {
       items: 0,
       users: 0,
       sent: 0,
+      skipped: 0,
       failed: 0,
     });
     expect(fake.sent).toEqual([]);
+  });
+});
+
+describe("isDeliverable", () => {
+  it.each(["someone@gmail.com", "me@unilag.edu.ng", "a@sub.example.co"])(
+    "allows %s",
+    (email) => {
+      expect(isDeliverable(email)).toBe(true);
+    },
+  );
+
+  it.each([
+    "e2e-test-1@example.com",
+    "x@EXAMPLE.org",
+    "x@mail.test",
+    "x@nowhere.invalid",
+    "x@host.localhost",
+  ])("rejects reserved test address %s", (email) => {
+    expect(isDeliverable(email)).toBe(false);
+  });
+});
+
+describe("runReminders with test addresses", () => {
+  it("skips reserved test domains without sending, and marks their items", async () => {
+    const fake = fakeServices([item({ id: "t1", user_id: "tester" })]);
+    fake.services.emailFor = async () => "e2e-test-1@example.com";
+    const summary = await runReminders(fake.services, OPTIONS);
+
+    expect(summary).toEqual({
+      items: 1,
+      users: 1,
+      sent: 0,
+      skipped: 1,
+      failed: 0,
+    });
+    expect(fake.sent).toEqual([]);
+    expect(fake.marked).toEqual([["t1"]]);
   });
 });

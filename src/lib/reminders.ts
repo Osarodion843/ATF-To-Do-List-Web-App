@@ -131,8 +131,23 @@ export type ReminderSummary = {
   items: number;
   users: number;
   sent: number;
+  /** Addresses that can never receive mail (reserved test domains). */
+  skipped: number;
   failed: number;
 };
+
+// RFC 2606 / RFC 6761 names that never receive mail; used by automated tests.
+const RESERVED_DOMAINS = ["example.com", "example.net", "example.org"];
+const RESERVED_SUFFIXES = [".example", ".test", ".invalid", ".localhost"];
+
+/** False for addresses on reserved test domains, which can never receive mail. */
+export function isDeliverable(email: string): boolean {
+  const domain = email.split("@").pop()?.toLowerCase() ?? "";
+  return (
+    !RESERVED_DOMAINS.includes(domain) &&
+    !RESERVED_SUFFIXES.some((suffix) => domain.endsWith(suffix))
+  );
+}
 
 /**
  * Sends one email per user for their open, unreminded items in the window,
@@ -151,6 +166,7 @@ export async function runReminders(
     items: due.length,
     users: groups.size,
     sent: 0,
+    skipped: 0,
     failed: 0,
   };
 
@@ -158,15 +174,20 @@ export async function runReminders(
     try {
       const to = await services.emailFor(userId);
       if (!to) throw new Error("User has no email address.");
+      const sentAt = new Date(options.now).toISOString();
+      const itemIds = items.map((item) => item.id);
+      if (!isDeliverable(to)) {
+        // Nothing can ever be delivered; mark them so they are not retried.
+        await services.markSent(itemIds, sentAt);
+        summary.skipped++;
+        continue;
+      }
       await services.send({
         ...buildReminderEmail(items, options),
         to,
         idempotencyKey: idempotencyKey(userId, items),
       });
-      await services.markSent(
-        items.map((item) => item.id),
-        new Date(options.now).toISOString(),
-      );
+      await services.markSent(itemIds, sentAt);
       summary.sent++;
     } catch (error) {
       summary.failed++;

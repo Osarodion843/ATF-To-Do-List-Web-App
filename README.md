@@ -18,7 +18,7 @@ Everything below works on the live URL.
 - **Items:** add (Enter submits), edit in place, tick and untick, and delete. Done items are struck through, dimmed and grouped under their own "Done" heading, so the state is never shown by colour alone. Ticks appear instantly and roll back with a message if the server rejects them.
 - **Filter and clear completed:** show All, Open or Done items, with counts. The choice is kept in the URL (`?filter=open`), so it survives a refresh. "Clear completed" deletes a list's done items after a confirmation and is disabled when there are none.
 - **Due dates:** each item can have an optional due date and time, entered and shown in the user's own time zone and stored in UTC. Open items past their due time are marked with a red edge **and** the word "Overdue"; ticking one removes the warning. A **Due soon** panel at the top of the lists page shows open items due in the next 24 hours plus any that are overdue, each linking to its list.
-- **Email reminders:** a few hours before an open item is due, its owner gets one email listing what is due, sent by a scheduled job. See [Email reminders](#email-reminders) for how it works and its limits on the free email plan.
+- **Email reminders:** a few hours before an open item is due, its owner gets one email listing what is due, sent by a scheduled job. See [Email reminders](#email-reminders).
 - **Dark mode:** follows the device's light or dark setting by default, including live changes. A toggle in the header switches theme and is remembered on that device. A small script in `<head>` applies the theme before the first paint, so there is no flash of the wrong colours. Both themes meet WCAG AA contrast (`npm run check:contrast`).
 - **Designed states:** empty states that say what to do next, loading skeletons, a "Try again" error page, inline messages when the connection drops, and a not-found page for lists that do not exist or belong to someone else.
 - **Responsive and accessible:** usable from 360 px wide with no sideways scrolling and touch targets of at least 44 px. Every input has a label, focus is always visible, the delete dialog keeps focus inside it and closes on Escape, and a "Skip to content" link leads past the header.
@@ -100,8 +100,9 @@ You need Node.js 22.18 or newer (developed on Node 24; the app itself runs on 20
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes                                              | Publishable (public) key. Safe in the browser because Row Level Security protects the data       |
 | `SUPABASE_SERVICE_ROLE_KEY`            | For reminders, `test:rls` and `test:e2e` cleanup | Secret key that bypasses RLS. Server-side only; never prefix it with `NEXT_PUBLIC_` or commit it |
 | `CRON_SECRET`                          | For reminders                                    | Shared secret the scheduled job sends to the reminders endpoint                                  |
-| `RESEND_API_KEY`                       | For reminders                                    | Resend API key used to send reminder emails                                                      |
-| `EMAIL_FROM`                           | No                                               | Sender address; defaults to Resend's test sender `onboarding@resend.dev`                         |
+| `GMAIL_USER`, `GMAIL_APP_PASSWORD`     | For reminders (preferred)                        | Gmail address and Google app password used to send reminder emails over SMTP                     |
+| `RESEND_API_KEY`                       | Fallback for reminders                           | Used only when the Gmail variables are not set                                                   |
+| `EMAIL_FROM`                           | No                                               | Resend sender address; defaults to Resend's test sender `onboarding@resend.dev`                  |
 | `REMINDER_LEAD_HOURS`                  | No                                               | Hours before the due time to remind, 1 to 48 (default 3)                                         |
 | `REMINDER_TIME_ZONE`                   | No                                               | Time zone for due times in emails (default `Africa/Lagos`)                                       |
 
@@ -138,14 +139,17 @@ A scheduled job emails each user once, a few hours before their open items are d
 
 - [`.github/workflows/reminders.yml`](.github/workflows/reminders.yml) runs every 15 minutes and calls `POST /api/cron/reminders` with the `CRON_SECRET`.
 - The endpoint finds open items with a due date between 24 hours ago and `REMINDER_LEAD_HOURS` from now that have not been reminded yet, groups them per user, and sends **one email per user** listing their items, lists and due times.
-- After a successful send, `reminder_sent_at` is set on exactly those items, so they are never reminded twice; a Resend idempotency key also guards against a retried run. If sending fails, the items stay unmarked and the next run retries them.
+- Emails are sent through **Gmail** (SMTP with a Google app password), so any user can receive them. Resend is supported as a fallback, behind the same small `sendEmail()` wrapper in [`src/lib/email.ts`](src/lib/email.ts).
+- After a successful send, `reminder_sent_at` is set on exactly those items, so they are never reminded twice, and the workflow never runs two jobs at once. If sending fails, the items stay unmarked and the next run retries them.
+- Addresses on reserved test domains (`example.com`, `.test`, `.invalid` and similar), used by the automated tests, are never emailed.
 - Done items never trigger a reminder. Changing or clearing a due date resets the item's reminder (database trigger).
 - The logic in [`src/lib/reminders.ts`](src/lib/reminders.ts) is unit-tested with a fake clock and fake services.
 
 **Honest limits**
 
 - GitHub may start scheduled runs several minutes late, so reminders are approximate (minutes, not seconds).
-- Emails are sent through Resend from its shared test sender. Until a sending domain is verified, **Resend only delivers to the email address of the Resend account owner**; other users' reminders fail and are retried. The in-app **Due soon** panel works for everyone regardless.
+- Reminders come from a personal Gmail address, and Gmail caps sending at a few hundred messages a day: fine for this exercise, not for a large user base (that would need a verified sending domain).
+- The in-app **Due soon** panel shows the same information to every user, with or without email.
 - Only items with a due date get reminders.
 
 ## Security notes
@@ -162,7 +166,6 @@ A scheduled job emails each user once, a few hours before their open items are d
 - The free Supabase plan can pause a project after a period of inactivity. The reminders job touches the database every 15 minutes, which keeps it active.
 - There is no password reset by email.
 - Email confirmation is off by design, so that a new user can start immediately, as the brief requires.
-- Reminder emails only reach the Resend account owner until a sending domain is verified (see [Email reminders](#email-reminders)).
 
 ## Deliberately left out
 
